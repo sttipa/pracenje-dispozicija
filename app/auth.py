@@ -49,6 +49,79 @@ def _sada() -> int:
     return int(time.time())
 
 
+def _env_int(ime: str, zadano: int) -> int:
+    try:
+        vrijednost = int(os.environ.get(ime, "").strip())
+    except (TypeError, ValueError):
+        return zadano
+    return vrijednost if vrijednost > 0 else zadano
+
+
+def max_pokusaja() -> int:
+    return _env_int("DISPOZICIJE_MAX_POKUSAJA", 5)
+
+
+def lockout_sekundi() -> int:
+    return _env_int("DISPOZICIJE_LOCKOUT_MIN", 15) * 60
+
+
+def je_zakljucan(korisnik_id: int, sada: int | None = None) -> int:
+    """Vrati broj sekundi do isteka lockouta ili 0 ako račun nije zaključan."""
+    trenutno = _sada() if sada is None else int(sada)
+    red = db.fetch_one(
+        "SELECT zakljucan_do FROM prijava_pokusaj WHERE korisnik_id = ?",
+        (korisnik_id,),
+    )
+    if red is None or red["zakljucan_do"] is None:
+        return 0
+    return max(0, int(red["zakljucan_do"]) - trenutno)
+
+
+def zabiljezi_neuspjeh(korisnik_id: int, sada: int | None = None) -> tuple[int, int]:
+    """Povećaj brojač neuspjeha; vrati (neuspjeli, sekunde_lockouta).
+
+    Nula sekundi znači da račun još nije zaključan.
+    """
+    trenutno = _sada() if sada is None else int(sada)
+    with db.connect() as conn:
+        with db.transaction(conn):
+            red = conn.execute(
+                "SELECT neuspjeli, zakljucan_do FROM prijava_pokusaj WHERE korisnik_id = ?",
+                (korisnik_id,),
+            ).fetchone()
+            neuspjeli = 0
+            if red is not None:
+                zakljucan_do = red["zakljucan_do"]
+                if zakljucan_do is None or int(zakljucan_do) > trenutno:
+                    neuspjeli = int(red["neuspjeli"] or 0)
+            neuspjeli += 1
+            novi_lockout = 0
+            zakljucan_do = None
+            if neuspjeli >= max_pokusaja():
+                novi_lockout = lockout_sekundi()
+                zakljucan_do = trenutno + novi_lockout
+            conn.execute(
+                "INSERT INTO prijava_pokusaj "
+                "(korisnik_id, neuspjeli, zakljucan_do, zadnji_at) "
+                "VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(korisnik_id) DO UPDATE SET "
+                "neuspjeli = excluded.neuspjeli, "
+                "zakljucan_do = excluded.zakljucan_do, "
+                "zadnji_at = excluded.zadnji_at",
+                (korisnik_id, neuspjeli, zakljucan_do, trenutno),
+            )
+    return neuspjeli, novi_lockout
+
+
+def ocisti_pokusaje(korisnik_id: int) -> None:
+    with db.connect() as conn:
+        with db.transaction(conn):
+            conn.execute(
+                "DELETE FROM prijava_pokusaj WHERE korisnik_id = ?",
+                (korisnik_id,),
+            )
+
+
 def kreiraj_token(korisnik_id: int) -> str:
     istek = str(_sada() + TOKEN_TRAJANJE)
     sadrzaj = f"{korisnik_id}.{istek}"

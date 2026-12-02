@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,36 @@ def _korisnici_za_prijavu() -> list[dict[str, str]]:
     ]
 
 
+def _prikazi_prijavu(request: Request, greska: str, status_code: int = 400):
+    return templates.TemplateResponse(
+        request=request,
+        name="prijava.html",
+        context={
+            "korisnici": _korisnici_za_prijavu(),
+            "greska": greska,
+        },
+        status_code=status_code,
+    )
+
+
+def _audit_prijava(korisnik_id: int, radnja: str, opis: str | None = None) -> None:
+    with db.connect() as conn:
+        with db.transaction(conn):
+            conn.execute(
+                "INSERT INTO audit "
+                "(entitet, entitet_id, radnja, opis, korisnik_id, datum) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    "korisnik",
+                    korisnik_id,
+                    radnja,
+                    opis,
+                    korisnik_id,
+                    date.today().isoformat(),
+                ),
+            )
+
+
 @router.get("/prijava")
 def prijava(request: Request, greska: str | None = None):
     return templates.TemplateResponse(
@@ -58,16 +89,39 @@ async def prijavi_se(request: Request):
         "SELECT id, ime, pin_hash FROM korisnik WHERE upper(trim(kod)) = upper(?) AND aktivan = 1",
         (kod,),
     )
+
+    if korisnik is not None:
+        korisnik_id = int(korisnik["id"])
+        preostalo = auth.je_zakljucan(korisnik_id)
+        if preostalo > 0:
+            _audit_prijava(korisnik_id, "blokirana prijava", f"Lockout još {preostalo} s")
+            minuta = max(1, (preostalo + 59) // 60)
+            return _prikazi_prijavu(
+                request,
+                f"Previše neuspjelih pokušaja. Pokušajte ponovno za {minuta} min.",
+                status_code=429,
+            )
+
     if korisnik is None or not auth.provjeri_pin(pin, korisnik["pin_hash"]):
-        return templates.TemplateResponse(
-            request=request,
-            name="prijava.html",
-            context={
-                "korisnici": _korisnici_za_prijavu(),
-                "greska": "Neispravna šifra ili PIN.",
-            },
-            status_code=400,
-        )
+        if korisnik is not None:
+            korisnik_id = int(korisnik["id"])
+            neuspjeli, lockout = auth.zabiljezi_neuspjeh(korisnik_id)
+            _audit_prijava(korisnik_id, "neuspjela prijava", f"Neuspjeli pokušaj {neuspjeli}")
+            if lockout > 0:
+                _audit_prijava(
+                    korisnik_id,
+                    "zaključan račun",
+                    f"Lockout {lockout} s nakon {neuspjeli} pokušaja",
+                )
+                minuta = max(1, (lockout + 59) // 60)
+                return _prikazi_prijavu(
+                    request,
+                    f"Previše neuspjelih pokušaja. Račun je zaključan na {minuta} min.",
+                    status_code=429,
+                )
+        return _prikazi_prijavu(request, "Neispravna šifra ili PIN.", status_code=400)
+
+    auth.ocisti_pokusaje(int(korisnik["id"]))
     odgovor = RedirectResponse("/radni", status_code=303)
     auth.postavi_prijavu(odgovor, int(korisnik["id"]))
     return odgovor

@@ -95,6 +95,13 @@ CREATE TABLE IF NOT EXISTS korisnik (
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_korisnik_kod ON korisnik(upper(trim(kod)));
 
+CREATE TABLE IF NOT EXISTS prijava_pokusaj (
+    korisnik_id INTEGER PRIMARY KEY REFERENCES korisnik(id) ON DELETE CASCADE,
+    neuspjeli INTEGER NOT NULL DEFAULT 0 CHECK (neuspjeli >= 0),
+    zakljucan_do INTEGER,
+    zadnji_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ugovor (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     godina INTEGER NOT NULL CHECK (godina BETWEEN 2000 AND 2100),
