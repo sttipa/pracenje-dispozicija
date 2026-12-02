@@ -149,6 +149,7 @@
 <header>
   <div class="korisnik">
     {{ korisnik.ime }} ({{ korisnik.kod }})<br>
+    {% if uloga == 'admin' %}<a href="/registri">Registri</a> · <a href="/audit">Audit</a><br>{% endif %}
     <form method="post" action="/odjava">
     <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit">Odjavi se</button></form>
   </div>

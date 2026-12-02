@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit — Dispozicije</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
+    h1 { margin-bottom: .5rem; }
+    nav a { margin-right: 1rem; }
+    .filter { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin: 1.5rem 0; }
+    .filter div { display: flex; flex-direction: column; }
+    .filter label { font-size: .85rem; margin-bottom: .2rem; }
+    .filter input, .filter select { padding: .35rem; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+    th, td { border: 1px solid #ccd3dc; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: #f2f5f9; }
+    .brojac { color: #4a5866; }
+    .stranice a, .stranice span { margin-right: 1rem; }
+    .prazno { color: #4a5866; font-style: italic; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Audit</h1>
+  <p>Povijest radnji u sustavu. Prikaz je samo za čitanje.</p>
+</header>
+
+<nav>
+  <a href="/radni">Radni modul</a>
+  <a href="/registri">Registri</a>
+</nav>
+
+<form class="filter" method="get" action="/audit">
+  <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+  <div>
+    <label for="audit-entitet">Entitet</label>
+    <select id="audit-entitet" name="entitet">
+      <option value="">Svi entiteti</option>
+      {% for entitet in entiteti %}
+        <option value="{{ entitet }}" {% if filteri.entitet == entitet %}selected{% endif %}>{{ entitet }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="audit-radnja">Radnja</label>
+    <select id="audit-radnja" name="radnja">
+      <option value="">Sve radnje</option>
+      {% for radnja in radnje %}
+        <option value="{{ radnja }}" {% if filteri.radnja == radnja %}selected{% endif %}>{{ radnja }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="audit-korisnik">Korisnik</label>
+    <select id="audit-korisnik" name="korisnik_id">
+      <option value="">Svi korisnici</option>
+      {% for korisnik in korisnici %}
+        <option value="{{ korisnik.id }}" {% if filteri.korisnik_id == korisnik.id|string %}selected{% endif %}>{{ korisnik.ime }} ({{ korisnik.kod }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="audit-od">Datum od</label>
+    <input id="audit-od" type="date" name="datum_od" value="{{ filteri.datum_od }}">
+  </div>
+  <div>
+    <label for="audit-do">Datum do</label>
+    <input id="audit-do" type="date" name="datum_do" value="{{ filteri.datum_do }}">
+  </div>
+  <div>
+    <label for="audit-q">Pretraga opisa</label>
+    <input id="audit-q" type="text" name="q" value="{{ filteri.q }}">
+  </div>
+  <button type="submit">Filtriraj</button>
+  <a href="/audit">Očisti</a>
+</form>
+
+<p class="brojac">{{ zapisi|length }} prikazano / {{ ukupno }} ukupno</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Datum</th>
+      <th>Entitet</th>
+      <th>ID</th>
+      <th>Radnja</th>
+      <th>Opis</th>
+      <th>Korisnik</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for zapis in zapisi %}
+      <tr>
+        <td>{{ zapis.datum }}</td>
+        <td>{{ zapis.entitet }}</td>
+        <td>{{ zapis.entitet_id }}</td>
+        <td>{{ zapis.radnja }}</td>
+        <td>{{ zapis.opis or '' }}</td>
+        <td>
+          {% if zapis.korisnik_ime %}
+            {{ zapis.korisnik_ime }} ({{ zapis.korisnik_kod }})
+          {% else %}
+            —
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="prazno">Nema zapisa za odabrane filtre.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if ukupno_stranica > 1 %}
+<nav class="stranice">
+  {% if prethodna_url %}<a href="{{ prethodna_url }}">← prethodna</a>{% endif %}
+  <span>stranica {{ stranica }} / {{ ukupno_stranica }}</span>
+  {% if sljedeca_url %}<a href="{{ sljedeca_url }}">sljedeća →</a>{% endif %}
+</nav>
+{% endif %}
+</body>
+</html>
