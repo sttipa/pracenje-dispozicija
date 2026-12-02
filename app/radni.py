@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import math
-import os
 import re
 import secrets
 import sqlite3
-import unicodedata
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -16,6 +14,10 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from . import auth, db
+from .dokumenti import MAX_DOKUMENT_BAJTOVA
+from .dokumenti import putanja_dokumenta as _putanja_dokumenta
+from .dokumenti import sigurno_ime_dokumenta as _sigurno_ime_dokumenta
+from .dokumenti import uploads_root as _uploads_root
 from .izvoz import izvezi_csv
 from .pdf import pdf_dispozicije as _pdf_dispozicije
 from .pdf import pdf_ugovori as _pdf_ugovori
@@ -28,8 +30,6 @@ templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates"))
 DATUM_OBRAZAC = re.compile(r"\d{4}-\d{2}-\d{2}")
 TRUTHY = {"1", "on", "true", "yes", "da"}
 FALSY = {"0", "off", "false", "no", "ne", ""}
-MAX_DOKUMENT_BAJTOVA = 20 * 1024 * 1024
-
 TIP_OPCIJE = (
     {"value": "TR", "label": "TR — trupci"},
     {"value": "PR", "label": "PR — prostorno drvo"},
@@ -429,29 +429,6 @@ def _smije_pisati(
             return False, "Ova popratnica pripada drugoj šumariji."
         return True, ""
     return False, "Nemaš pravo na ovu radnju."
-
-
-def _uploads_root() -> Path:
-    putanja = os.environ.get("DISPOZICIJE_UPLOADS")
-    return Path(putanja) if putanja else db.ROOT / "instance" / "uploads"
-
-
-def _sigurno_ime_dokumenta(naziv: str) -> str:
-    osnovno = Path(naziv or "dokument.pdf").name
-    osnovno = unicodedata.normalize("NFKD", osnovno)
-    osnovno = "".join(znak for znak in osnovno if not unicodedata.combining(znak))
-    osnovno = re.sub(r"[^A-Za-z0-9._-]+", "_", osnovno).strip("._")
-    if not osnovno or not osnovno.lower().endswith(".pdf"):
-        osnovno = (osnovno or "dokument") + ".pdf"
-    return osnovno[:120]
-
-
-def _putanja_dokumenta(relativna_putanja: str) -> Path:
-    korijen = _uploads_root().resolve()
-    cilj = (korijen / relativna_putanja).resolve()
-    if korijen != cilj and korijen not in cilj.parents:
-        raise HTTPException(404, "Dokument ne postoji.")
-    return cilj
 
 
 def _zabrana_dokumenata(request: Request, korisnik: dict[str, Any]):
