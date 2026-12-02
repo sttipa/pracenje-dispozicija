@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import math
 import os
 import re
@@ -8,7 +7,6 @@ import secrets
 import sqlite3
 import unicodedata
 from datetime import date, datetime
-from io import StringIO
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -18,6 +16,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from . import auth, db
+from .izvoz import izvezi_csv
 from .pdf import pdf_dispozicije as _pdf_dispozicije
 from .pdf import pdf_ugovori as _pdf_ugovori
 from .pdf import wrap_za_pdf as _wrap_za_pdf
@@ -3023,20 +3022,6 @@ async def uvoz_excel(request: Request, datoteka: UploadFile = File(...)):
 
 
 
-def _csv_celija(vrijednost: Any) -> str:
-    if vrijednost is None:
-        return ""
-    if isinstance(vrijednost, bool):
-        return "DA" if vrijednost else "NE"
-    tekst = str(vrijednost)
-    if tekst[:1] in {"=", "+", "-", "@"}:
-        try:
-            float(tekst)
-        except ValueError:
-            return "'" + tekst
-    return tekst
-
-
 @router.get("/radni/izvoz")
 def izvoz_csv(request: Request):
     _provjeri_pokretanje(request)
@@ -3053,17 +3038,7 @@ def izvoz_csv(request: Request):
     dopustene = {tab["kljuc"] for tab in kontekst["tabovi"]}
     if sekcija not in dopustene or sekcija not in kontekst["podaci"]:
         raise HTTPException(400, "Nepoznata sekcija za izvoz.")
-    redovi = kontekst["podaci"][sekcija]
-    izlaz = StringIO()
-    pisac = csv.writer(izlaz, delimiter=";", lineterminator="\r\n")
-    if redovi:
-        stupci = list(redovi[0].keys())
-        pisac.writerow(stupci)
-        for red in redovi:
-            pisac.writerow([_csv_celija(red.get(stupac)) for stupac in stupci])
-    else:
-        pisac.writerow(["Nema podataka za odabrane filtre."])
-    sadrzaj = ("\ufeff" + izlaz.getvalue()).encode("utf-8")
+    sadrzaj = izvezi_csv(kontekst["podaci"][sekcija])
     naziv = f"izvoz-{sekcija}-{date.today().isoformat()}.csv"
     return Response(
         content=sadrzaj,
