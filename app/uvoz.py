@@ -19,7 +19,12 @@ from openpyxl import load_workbook
 from . import db
 
 GODINA = 2026
-DEFAULT_EXCEL = Path(__file__).resolve().parent.parent / "V1_Komercijala_TABLICA_2026.xlsx"
+DEFAULT_EXCEL = (
+    Path(__file__).resolve().parent.parent
+    / "instance"
+    / "uvoz"
+    / "V1_Komercijala_TABLICA_2026.xlsx"
+)
 
 LISTOVI = (
     {
@@ -443,7 +448,7 @@ def main() -> None:
         "datoteka",
         nargs="?",
         default=str(DEFAULT_EXCEL),
-        help="Putanja do .xlsx datoteke (zadano: V1_Komercijala_TABLICA_2026.xlsx).",
+        help="Putanja do .xlsx datoteke (zadano: instance/uvoz/V1_Komercijala_TABLICA_2026.xlsx).",
     )
     argumenti = parser.parse_args()
     putanja = Path(argumenti.datoteka)

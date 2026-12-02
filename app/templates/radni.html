@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }</script>
   <title>Radni modul — Dispozicije</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
@@ -87,18 +88,18 @@
         {% if polje.tip == 'checkbox' %}
           <input type="checkbox" id="{{ input_id }}" name="{{ polje.ime }}" value="1" {% if polje.checked %}checked{% endif %}>
                 {% elif polje.tip == 'kupac' %}
-          <input type="text" id="{{ input_id }}" name="{{ polje.ime }}" list="{{ input_id }}-popis" value="{{ polje.vrijednost }}" autocomplete="off" placeholder="Odaberi postoje?eg ili upi?i novog kupca" {% if polje.obavezan %}required{% endif %}>
+          <input type="text" id="{{ input_id }}" name="{{ polje.ime }}" list="{{ input_id }}-popis" value="{{ polje.vrijednost }}" autocomplete="off" placeholder="Odaberi postojećeg ili upiši novog kupca" {% if polje.obavezan %}required{% endif %}>
           <datalist id="{{ input_id }}-popis">
             {% for opcija in polje.opcije %}<option value="{{ opcija.label }}"></option>{% endfor %}
           </datalist>
-          <small>Postoje?i kupci se filtriraju dok upisuje?; novi naziv se sprema kao novi kupac.</small>
+          <small>Postojeći kupci se filtriraju dok upisuješ; novi naziv se sprema kao novi kupac.</small>
         {% elif polje.tip == 'dispozicija' %}
           <input type="hidden" id="{{ input_id }}" name="{{ polje.ime }}" value="{{ polje.vrijednost }}">
-          <input type="text" id="{{ input_id }}-prikaz" list="{{ input_id }}-popis" value="{{ polje.prikaz }}" autocomplete="off" placeholder="Upi?i za pretragu..." {% if polje.obavezan %}required{% endif %}>
+          <input type="text" id="{{ input_id }}-prikaz" list="{{ input_id }}-popis" value="{{ polje.prikaz }}" autocomplete="off" placeholder="Upiši za pretragu..." {% if polje.obavezan %}required{% endif %}>
           <datalist id="{{ input_id }}-popis">
             {% for opcija in polje.opcije %}<option data-id="{{ opcija.value }}" value="{{ opcija.label }}"></option>{% endfor %}
           </datalist>
-          <small>Upi?i dio broja/kupca za filtriranje, pa odaberi dispoziciju.</small>
+          <small>Upiši dio broja/kupca za filtriranje, pa odaberi dispoziciju.</small>
 {% elif polje.tip == 'select' %}
           <select id="{{ input_id }}" name="{{ polje.ime }}" {% if polje.obavezan %}required{% endif %}>
             {% if not polje.obavezan %}<option value="">— nije odabrano —</option>{% endif %}
@@ -383,6 +384,7 @@
   {% if moze_pisati.dispozicije %}<a class="gumb" href="/radni?sekcija=dispozicije&novo=1">Nova dispozicija</a>{% endif %}
   {% if moze_pisati.dispozicije %}<div {% if not (aktivna_sekcija == 'dispozicije' and request.query_params.get('novo') == '1') %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.dispozicije.novi) }}</div>{% endif %}
   {% for obrazac in obrasci.dispozicije.postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}
+  {% set akcija_dispozicije = moze_pisati.dispozicije or uloga == 'sumarija' %}
   <table>
     <thead><tr>
       <th>{{ stupac('dispozicije', 'broj', 'Broj') }}</th>
@@ -393,14 +395,28 @@
       <th>{{ stupac('dispozicije', 'kolicina', 'Količina') }}</th>
       <th>{{ stupac('dispozicije', 'preostalo', 'Preostalo') }}</th>
       <th>{{ stupac('dispozicije', 'status', 'Status') }}</th>
-      {% if moze_pisati.dispozicije %}<th>Akcija</th>{% endif %}
+      {% if akcija_dispozicije %}<th>Akcija</th>{% endif %}
     </tr></thead>
     <tbody>
     {% for red in podaci.dispozicije %}
-      <tr {% if red.kupac_blokiran %}class="blokiran-redak"{% endif %}><td>{{ red.broj }}</td><td>{{ red.datum_izdavanja }}</td><td>{{ red.sumarija }}</td><td>{{ red.kupac }}{% if red.kupac_blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td><td>{{ red.vrsta }}-{{ red.klasa }}-{{ red.tip }}</td><td>{{ '%.2f'|format(red.kolicina) }}</td><td>{{ '%.2f'|format(red.preostalo) }}</td><td>{{ red.status }}</td>
-      {% if moze_pisati.dispozicije %}<td class="radnje"><a href="/radni?sekcija=dispozicije&uredi={{ red.id }}">Izmijeni</a><form method="post" action="/radni/dispozicije/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form></td>{% endif %}</tr>
-    {% else %}<tr><td colspan="{{ 9 if moze_pisati.dispozicije else 8 }}">Nema dispozicija.</td></tr>{% endfor %}
+      <tr {% if red.kupac_blokiran %}class="blokiran-redak"{% endif %}><td>{{ red.broj }}</td><td>{{ red.datum_izdavanja }}</td><td>{{ red.sumarija }}</td><td>{{ red.kupac }}{% if red.kupac_blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td><td>{{ red.vrsta }}-{{ red.klasa }}-{{ red.tip }}</td><td>{{ '%.2f'|format(red.kolicina) }}</td><td>{{ '%.2f'|format(red.preostalo) }}</td><td>{{ red.status }}{% if red.kolicina_eff is not none %} (trajno{% if red.povratak_ugovoru %}, vraćeno {{ '%.2f'|format(red.povratak_ugovoru) }} m³{% endif %}){% endif %}</td>
+      {% if akcija_dispozicije %}<td class="radnje">
+        {% if uloga == 'sumarija' and red.javna_nabava == 0 and red.status == 'otvorena' and red.kolicina_eff is none %}
+        <form method="post" action="/radni/dispozicije/{{ red.id }}/zatvori" onsubmit="return confirm('Zatvoriti dispoziciju? Ostatak količine vratit će se ugovoru.');">
+          <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit">Zatvori dispoziciju</button>
+        </form>
+        {% endif %}
+        {% if uloga in ['admin', 'komercijala', 'voditelj'] and red.status == 'zatvorena' %}
+        <form method="post" action="/radni/dispozicije/{{ red.id }}/vrati" onsubmit="return confirm('Ponovno otvoriti zatvorenu dispoziciju?');">
+          <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit">Vrati u otvorenu</button>
+        </form>
+        {% endif %}
+        {% if moze_pisati.dispozicije and red.kolicina_eff is none %}
+        <a href="/radni?sekcija=dispozicije&uredi={{ red.id }}">Izmijeni</a><form method="post" action="/radni/dispozicije/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form>
+        {% endif %}
+      </td>{% endif %}</tr>
+    {% else %}<tr><td colspan="{{ 9 if akcija_dispozicije else 8 }}">Nema dispozicija.</td></tr>{% endfor %}
     </tbody>
   </table>
   {{ paginacija('dispozicije') }}
@@ -451,7 +467,7 @@
         <td>{{ red.napomena or '-' }}</td>
         <td>{{ red.status }}</td>
         {% if moze_pisati.javno_nadmetanje or uloga == 'sumarija' %}<td class="radnje"><a href="/radni?sekcija=javno_nadmetanje&uredi={{ red.id }}">{% if uloga == 'sumarija' and not moze_pisati.javno_nadmetanje %}Napomena{% else %}Izmijeni{% endif %}</a>{% if moze_pisati.javno_nadmetanje %}<form method="post" action="/radni/javno_nadmetanje/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovu JN dispoziciju?');">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obri?i</button></form>{% endif %}</td>{% endif %}
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form>{% endif %}</td>{% endif %}
       </tr>
     {% else %}<tr><td colspan="{{ 11 if (moze_pisati.javno_nadmetanje or uloga == 'sumarija') else 10 }}">Nema JN dispozicija.</td></tr>{% endfor %}
     </tbody>
@@ -516,10 +532,9 @@ function otvoriTab(id) {
   document.querySelectorAll('.tab').forEach(function (tab) {
     tab.classList.toggle('aktivan', tab.dataset.tab === id);
   });
-  history.replaceState(null, '', '#' + id);
 }
 document.querySelectorAll('.tab').forEach(function (tab) {
-  tab.addEventListener('click', function () { otvoriTab(tab.dataset.tab); });
+  tab.addEventListener('click', function () { otvoriTab(tab.dataset.tab); history.replaceState(null, '', '#' + tab.dataset.tab); });
 });
 document.querySelectorAll('.filter input[type="text"]').forEach(function (polje) {
   let tajmer = null;
@@ -651,8 +666,17 @@ document.querySelectorAll('form[id^="obrazak-javno_nadmetanje-"]').forEach(funct
   jn.addEventListener('change', primijeniJn);
   primijeniJn();
 });
-  if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
-  window.scrollTo(0, 0);
+if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
+function vratiNaVrh() { window.scrollTo(0, 0); }
+document.addEventListener('DOMContentLoaded', function () {
+  vratiNaVrh();
+  window.addEventListener('pageshow', vratiNaVrh);
+  window.addEventListener('load', vratiNaVrh);
+  window.addEventListener('hashchange', vratiNaVrh);
+});
+vratiNaVrh();
+setTimeout(vratiNaVrh, 0);
+setTimeout(vratiNaVrh, 100);
 </script>
 </body>
 </html>

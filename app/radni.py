@@ -69,12 +69,15 @@ IZVORI = {
 }
 
 IZJAVE_SUM = "COALESCE((SELECT SUM(i.iznos) FROM izjava i WHERE i.ugovor_id = u.id), 0)"
-PREOSTALO_D = """(d.kolicina - COALESCE((
+KOLICINA_D = "COALESCE(d.kolicina_eff, d.kolicina)"
+PREOSTALO_D = f"""({KOLICINA_D} - COALESCE((
     SELECT SUM(o.kolicina) FROM otprema o
     WHERE o.dispozicija_id = d.id AND o.ponistena = 0
 ), 0))"""
 ODABIR_D = f"""
-    SELECT d.id, d.broj, d.godina, d.kolicina, d.datum_izdavanja, d.status,
+    SELECT d.id, d.broj, d.godina, d.kolicina, d.kolicina_eff,
+           d.datum_izdavanja, d.status, d.javna_nabava,
+           d.povratak_ugovoru, d.zatvorena_napomena,
            d.napomena, s.naziv AS sumarija, k.naziv AS kupac,
            k.blokiran AS kupac_blokiran,
            v.kod AS vrsta, kl.kod AS klasa, d.tip,
@@ -121,16 +124,16 @@ SORT_OPCIJE = {
         "klasa": "kl.kod",
         "ugovoreno": "u.kolicina_ugovorena",
         "ugovor_plus_izjave": f"u.kolicina_ugovorena + {IZJAVE_SUM}",
-        "napisano_dispozicija": """COALESCE((
-            SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+        "napisano_dispozicija": f"""COALESCE((
+            SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
         ), 0)""",
-        "izdano": """COALESCE((
-            SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+        "izdano": f"""COALESCE((
+            SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
         ), 0)""",
         "za_napisati_disp": f"u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE(("
-        "SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id), 0)",
+        f"SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id), 0)",
         "preostalo": f"u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE(("
-        "SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id), 0)",
+        f"SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id), 0)",
         "za_otpremiti": f"u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE(("
         "SELECT SUM(o.kolicina) FROM otprema o JOIN dispozicija d2 ON d2.id = o.dispozicija_id WHERE d2.kupac_id = u.kupac_id AND d2.javna_nabava = 0 AND o.ponistena = 0), 0)",
         "preostalo_postotak": "preostalo_postotak",
@@ -635,14 +638,14 @@ def _opcije(
             SELECT u.id, u.kupac_id, u.godina, u.vrsta_id, u.klasa_id, u.tip,
                    k.naziv AS kupac, v.kod AS vrsta, kl.kod AS klasa,
                    u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE((
-                       SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+                       SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
                    ), 0) AS preostalo
             FROM ugovor u
             JOIN kupac k ON k.id = u.kupac_id
             JOIN vrsta v ON v.id = u.vrsta_id
             JOIN klasa kl ON kl.id = u.klasa_id
             WHERE u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE((
-                      SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+                      SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
                   ), 0) > 0 OR u.id = ?
             ORDER BY u.godina DESC, k.naziv, v.kod, kl.kod
             """,
@@ -670,7 +673,7 @@ def _opcije(
             "d.javna_nabava = 0",
             "d.ugovor_id IS NOT NULL",
             """((d.status = 'otvorena' AND
-                   d.kolicina - COALESCE((
+                   COALESCE(d.kolicina_eff, d.kolicina) - COALESCE((
                        SELECT SUM(o.kolicina) FROM otprema o
                        WHERE o.dispozicija_id = d.id AND o.ponistena = 0
                    ), 0) > 0) OR d.id = ?)""",
@@ -682,7 +685,7 @@ def _opcije(
         redovi = conn.execute(
             f"""
             SELECT d.id, d.broj, d.kolicina, k.naziv AS kupac, u.id AS ugovor_id,
-                   d.kolicina - COALESCE((
+                   COALESCE(d.kolicina_eff, d.kolicina) - COALESCE((
                        SELECT SUM(o.kolicina) FROM otprema o
                        WHERE o.dispozicija_id = d.id AND o.ponistena = 0
                    ), 0) AS preostalo
@@ -708,7 +711,7 @@ def _opcije(
             "d.javna_nabava = 1",
             "d.jn_id IS NOT NULL",
             """(d.status = 'otvorena' AND
-                d.kolicina - COALESCE((
+                COALESCE(d.kolicina_eff, d.kolicina) - COALESCE((
                     SELECT SUM(o.kolicina) FROM otprema o
                     WHERE o.dispozicija_id = d.id AND o.ponistena = 0
                 ), 0) > 0 OR d.id = ?)""",
@@ -720,7 +723,7 @@ def _opcije(
         redovi = conn.execute(
             f"""
             SELECT d.id, d.broj, d.kolicina, j.broj AS jn_broj, k.naziv AS kupac,
-                   d.kolicina - COALESCE((
+                   COALESCE(d.kolicina_eff, d.kolicina) - COALESCE((
                        SELECT SUM(o.kolicina) FROM otprema o
                        WHERE o.dispozicija_id = d.id AND o.ponistena = 0
                    ), 0) AS preostalo
@@ -784,7 +787,7 @@ def _dopustena_opcija(
             f"""
             SELECT u.id FROM ugovor u
             WHERE u.id = ? AND (u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE((
-                SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+                SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
             ), 0) > 0 OR u.id = ?)
             """,
             (vrijednost, trenutni_id),
@@ -979,7 +982,8 @@ def _preostalo_ugovora(
     ).fetchone()["iznos"]
     izdano = conn.execute(
         """
-        SELECT COALESCE(SUM(kolicina), 0) AS izdano FROM dispozicija
+        SELECT COALESCE(SUM(COALESCE(kolicina_eff, kolicina)), 0) AS izdano
+        FROM dispozicija
         WHERE ugovor_id = ? AND (? IS NULL OR id != ?)
         """,
         (ugovor_id, bez_dispozicije, bez_dispozicije),
@@ -991,7 +995,9 @@ def _preostalo_dispozicije(
     conn: sqlite3.Connection, dispozicija_id: int, bez_otpreme: int | None = None
 ) -> float:
     dispozicija = conn.execute(
-        "SELECT kolicina FROM dispozicija WHERE id = ?", (dispozicija_id,)
+        "SELECT COALESCE(kolicina_eff, kolicina) AS kolicina "
+        "FROM dispozicija WHERE id = ?",
+        (dispozicija_id,),
     ).fetchone()
     if dispozicija is None:
         raise ValueError("Dispozicija ne postoji.")
@@ -1078,7 +1084,8 @@ def _validiraj(
             raise ValueError("Kombinacija vrste, klase i tipa ne postoji ili nije aktivna.")
         if zapis_id is not None:
             izdano = conn.execute(
-                "SELECT COALESCE(SUM(kolicina), 0) AS izdano FROM dispozicija WHERE ugovor_id = ?",
+                "SELECT COALESCE(SUM(COALESCE(kolicina_eff, kolicina)), 0) AS izdano "
+                "FROM dispozicija WHERE ugovor_id = ?",
                 (zapis_id,),
             ).fetchone()["izdano"]
             izjave = conn.execute(
@@ -1128,12 +1135,18 @@ def _validiraj(
                 "Upozorenje: kombinacija vrste, klase i tipa nije u šifrarniku; "
                 "dispozicija je ipak spremljena."
             )
+        stara = None
         if zapis_id is not None:
             stara = conn.execute(
-                "SELECT javna_nabava FROM dispozicija WHERE id = ?", (zapis_id,)
+                "SELECT javna_nabava, status, kolicina_eff FROM dispozicija WHERE id = ?",
+                (zapis_id,),
             ).fetchone()
             if stara is not None and stara["javna_nabava"] == 1:
                 raise ValueError("Ova dispozicija je JN dispozicija.")
+            if stara is not None and stara["kolicina_eff"] is not None:
+                raise ValueError(
+                    "Dispozicija je trajno zatvorena i ne može se uređivati."
+                )
             otpremljeno = conn.execute(
                 """
                 SELECT COALESCE(SUM(kolicina), 0) AS otpremljeno FROM otprema
@@ -1143,6 +1156,13 @@ def _validiraj(
             ).fetchone()["otpremljeno"]
             if float(vrijednosti["kolicina"]) + 1e-9 < float(otpremljeno):
                 raise ValueError("Količina ne može biti manja od već otpremljene količine.")
+        if vrijednosti["status"] == "zatvorena" and (
+            stara is None or stara["status"] != "zatvorena"
+        ):
+            raise ValueError(
+                "Dispoziciju zatvori gumbom 'Zatvori dispoziciju' kako bi se "
+                "ostatak vratio ugovoru."
+            )
         ugovor_id = vrijednosti.get("ugovor_id")
         if ugovor_id is None:
             raise GreskaForme("Dispozicija mora biti vezana na ugovor.", "ugovor_id")
@@ -1158,17 +1178,16 @@ def _validiraj(
             if not potvrda_ugovora:
                 raise ValueError(
                     "Ugovor ne odgovara godini, vrsti, klasi i tipu dispozicije "
-                    f"({neuskladenost}). Potvrdi nastavak u sko?nom prozoru."
+                    f"({neuskladenost}). Potvrdi nastavak u skočnom prozoru."
                 )
             tko = korisnik["ime"] if korisnik else "nepoznati korisnik"
             upozorenja.append(
-                f"Potvr?eno odstupaju?e povezivanje s ugovorom #{ugovor_id} "
+                f"Potvrđeno odstupajuće povezivanje s ugovorom #{ugovor_id} "
                 f"({neuskladenost}). Odobrio: {tko}."
             )
         raspolozivo = _preostalo_ugovora(conn, ugovor_id, zapis_id)
         if float(vrijednosti["kolicina"]) > raspolozivo + 1e-9:
-            raise GreskaForme(f"Na ugovoru je raspolo?ivo jo? {raspolozivo:.2f} m3.", "kolicina")
-        return " ".join(upozorenja) or None
+            raise GreskaForme(f"Na ugovoru je raspoloživo još {raspolozivo:.2f} m3.", "kolicina")
         return " ".join(upozorenja) or None
 
     if kljuc in OTPREMNI_ZAPISI:
@@ -1211,7 +1230,7 @@ def _validiraj(
                 raise ValueError("Dispozicija je zatvorena i ne prima nove otpreme.")
             raspolozivo = _preostalo_dispozicije(conn, dispozicija_id, zapis_id)
             if float(vrijednosti["kolicina"]) > raspolozivo + 1e-9:
-                raise GreskaForme(f"Na dispoziciji je raspolo?ivo jo? {raspolozivo:.2f} m3.", "kolicina")
+                raise GreskaForme(f"Na dispoziciji je raspoloživo još {raspolozivo:.2f} m3.", "kolicina")
         return
 
     if kljuc == "jn":
@@ -1336,9 +1355,13 @@ def _audit(
 
 def _azuriraj_status_dispozicije(conn: sqlite3.Connection, dispozicija_id: int) -> None:
     red = conn.execute(
-        "SELECT kolicina, status FROM dispozicija WHERE id = ?", (dispozicija_id,)
+        """
+        SELECT COALESCE(kolicina_eff, kolicina) AS kolicina, kolicina_eff, status
+        FROM dispozicija WHERE id = ?
+        """,
+        (dispozicija_id,),
     ).fetchone()
-    if red is None:
+    if red is None or red["kolicina_eff"] is not None:
         return
     otpremljeno = conn.execute(
         """
@@ -1727,7 +1750,7 @@ def _pdf_dispozicije(
             ("Broj dispozicije", 85, "left"),
             ("Kupac", 170, "left"),
             ("Vrsta/klasa", 130, "left"),
-            ("Koli?ina", 55, "right"),
+            ("Količina", 55, "right"),
             ("Preostalo", 55, "right"),
             ("Napomena", 184, "left"),
         ]
@@ -2069,10 +2092,10 @@ def build_context(
                    {IZJAVE_SUM} AS izjave,
                    u.kolicina_ugovorena + {IZJAVE_SUM} AS ugovor_plus_izjave,
                    COALESCE((
-                       SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+                       SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
                    ), 0) AS napisano_dispozicija,
                    u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE((
-                       SELECT SUM(d.kolicina) FROM dispozicija d WHERE d.ugovor_id = u.id
+                       SELECT SUM({KOLICINA_D}) FROM dispozicija d WHERE d.ugovor_id = u.id
                    ), 0) AS za_napisati_disp,
                    u.kolicina_ugovorena + {IZJAVE_SUM} - COALESCE((
                        SELECT SUM(o.kolicina)
@@ -2614,7 +2637,8 @@ def _provjeri_izjavu(conn: sqlite3.Connection, ugovor_id: int, promjena: float) 
         (ugovor_id,),
     ).fetchone()["iznos"]
     izdano = conn.execute(
-        "SELECT COALESCE(SUM(kolicina), 0) AS izdano FROM dispozicija WHERE ugovor_id = ?",
+        "SELECT COALESCE(SUM(COALESCE(kolicina_eff, kolicina)), 0) AS izdano "
+        "FROM dispozicija WHERE ugovor_id = ?",
         (ugovor_id,),
     ).fetchone()["izdano"]
     if float(ugovor["kolicina_ugovorena"]) + float(iznosi) + promjena + 1e-9 < float(izdano):
@@ -2831,6 +2855,173 @@ def obrisi_dokument(dokument_id: int, request: Request):
     return _preusmjeravanje("ugovori", "PDF dokument je obrisan.")
 
 
+@router.post("/radni/dispozicije/{dispozicija_id}/zatvori")
+async def zatvori_dispoziciju(dispozicija_id: int, request: Request):
+    _provjeri_pokretanje(request)
+    korisnik, odgovor = _trazena_prijava(request)
+    if odgovor is not None:
+        return odgovor
+    if korisnik["uloga"] != "sumarija":
+        return _render(
+            request,
+            greska="Dispoziciju može zatvoriti samo matična šumarija.",
+            status_code=403,
+        )
+    forma = await request.form()
+    napomena = _tekst(forma, "napomena", "Napomena", False)
+    try:
+        with db.connect() as conn:
+            with db.transaction(conn):
+                red = conn.execute(
+                    """
+                    SELECT id, broj, kolicina, status, javna_nabava, sumarija_id
+                    FROM dispozicija WHERE id = ?
+                    """,
+                    (dispozicija_id,),
+                ).fetchone()
+                if red is None:
+                    raise HTTPException(404, "Dispozicija ne postoji.")
+                if int(red["sumarija_id"] or 0) != int(korisnik["sumarija_id"] or 0):
+                    return _render(
+                        request,
+                        greska="Ova dispozicija pripada drugoj šumariji.",
+                        status_code=403,
+                    )
+                if red["javna_nabava"] == 1:
+                    raise ValueError(
+                        "JN dispozicija se zatvara automatski kada je otpremljena cijela količina."
+                    )
+                if red["status"] == "zatvorena":
+                    raise ValueError("Dispozicija je već zatvorena.")
+                kolicina = float(red["kolicina"])
+                otpremljeno = float(
+                    conn.execute(
+                        """
+                        SELECT COALESCE(SUM(kolicina), 0) AS kolicina FROM otprema
+                        WHERE dispozicija_id = ? AND ponistena = 0
+                        """,
+                        (dispozicija_id,),
+                    ).fetchone()["kolicina"]
+                )
+                if otpremljeno > kolicina + 1e-9:
+                    raise ValueError(
+                        "Otpremljeno je više od količine dispozicije; provjeri otpreme."
+                    )
+                povratak = max(0.0, kolicina - otpremljeno)
+                opis = (
+                    napomena
+                    or f"Ručno zatvoreno; {povratak:.2f} m³ vraćeno ugovoru."
+                )
+                conn.execute(
+                    """
+                    UPDATE dispozicija
+                    SET kolicina_eff = ?, povratak_ugovoru = ?, status = 'zatvorena',
+                        closed_at = ?, zatvorena_po = ?, zatvorena_napomena = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        otpremljeno,
+                        povratak,
+                        date.today().isoformat(),
+                        korisnik["id"],
+                        opis,
+                        dispozicija_id,
+                    ),
+                )
+                _audit(
+                    conn,
+                    "dispozicija",
+                    dispozicija_id,
+                    "zatvaranje",
+                    (
+                        f"Otpremljeno {otpremljeno:.2f} m³; "
+                        f"ugovoru vraćeno {povratak:.2f} m³. {opis}"
+                    ),
+                    korisnik["id"],
+                )
+    except ValueError as exc:
+        return _render(request, greska=str(exc), status_code=400)
+    except sqlite3.OperationalError as exc:
+        if db.is_lock_error(exc):
+            raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.") from exc
+        raise HTTPException(500, "Greška baze podataka.") from exc
+    return _preusmjeravanje(
+        "dispozicije",
+        f"Dispozicija je zatvorena; {povratak:.2f} m³ vraćeno ugovoru.",
+    )
+
+
+@router.post("/radni/dispozicije/{dispozicija_id}/vrati")
+async def vrati_dispoziciju(dispozicija_id: int, request: Request):
+    _provjeri_pokretanje(request)
+    korisnik, odgovor = _trazena_prijava(request)
+    if odgovor is not None:
+        return odgovor
+    if korisnik["uloga"] not in {"admin", "komercijala", "voditelj"}:
+        return _render(
+            request,
+            greska="Zatvorenu dispoziciju može ponovno otvoriti ADM, KOM ili VOD.",
+            status_code=403,
+        )
+    forma = await request.form()
+    razlog = _tekst(forma, "razlog", "Razlog", False)
+    try:
+        with db.connect() as conn:
+            with db.transaction(conn):
+                red = conn.execute(
+                    """
+                    SELECT id, broj, kolicina, kolicina_eff, povratak_ugovoru, status
+                    FROM dispozicija WHERE id = ?
+                    """,
+                    (dispozicija_id,),
+                ).fetchone()
+                if red is None:
+                    raise HTTPException(404, "Dispozicija ne postoji.")
+                if red["status"] != "zatvorena":
+                    raise ValueError("Dispozicija nije zatvorena.")
+                if red["kolicina_eff"] is None:
+                    conn.execute(
+                        """
+                        UPDATE dispozicija
+                        SET status = 'otvorena', closed_at = NULL
+                        WHERE id = ?
+                        """,
+                        (dispozicija_id,),
+                    )
+                    opis = "Ponovno otvorena automatski zatvorena dispozicija."
+                else:
+                    conn.execute(
+                        """
+                        UPDATE dispozicija
+                        SET kolicina_eff = NULL, povratak_ugovoru = NULL,
+                            status = 'otvorena', closed_at = NULL,
+                            zatvorena_po = NULL, zatvorena_napomena = NULL
+                        WHERE id = ?
+                        """,
+                        (dispozicija_id,),
+                    )
+                    opis = (
+                        f"Ponovno otvorena trajno zatvorena dispozicija. "
+                        f"Efektivna količina bila je {float(red['kolicina_eff']):.2f} m³, "
+                        f"vraćeno ugovoru {float(red['povratak_ugovoru'] or 0):.2f} m³."
+                    )
+                _audit(
+                    conn,
+                    "dispozicija",
+                    dispozicija_id,
+                    "vracanje_u_otvorenu",
+                    opis + (f" Razlog: {razlog}" if razlog else ""),
+                    korisnik["id"],
+                )
+    except ValueError as exc:
+        return _render(request, greska=str(exc), status_code=400)
+    except sqlite3.OperationalError as exc:
+        if db.is_lock_error(exc):
+            raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.") from exc
+        raise HTTPException(500, "Greška baze podataka.") from exc
+    return _preusmjeravanje("dispozicije", "Dispozicija je ponovno otvorena.")
+
+
 async def _mutacija(request: Request, kljuc: str, zapis_id: int | None, brisanje: bool):
     _provjeri_pokretanje(request)
     korisnik, odgovor = _trazena_prijava(request)
@@ -2861,11 +3052,19 @@ async def _mutacija(request: Request, kljuc: str, zapis_id: int | None, brisanje
                     trenutni = dict(red)
                     if kljuc in OTPREMNI_ZAPISI:
                         dispozicija = conn.execute(
-                            "SELECT sumarija_id FROM dispozicija WHERE id = ?",
+                            "SELECT sumarija_id, kolicina_eff FROM dispozicija WHERE id = ?",
                             (trenutni["dispozicija_id"],),
                         ).fetchone()
                         trenutni["sumarija_id"] = (
                             dispozicija["sumarija_id"] if dispozicija else None
+                        )
+                        if dispozicija is not None and dispozicija["kolicina_eff"] is not None:
+                            raise ValueError(
+                                "Dispozicija je trajno zatvorena; otprema se ne može mijenjati."
+                            )
+                    if kljuc == "dispozicije" and trenutni.get("kolicina_eff") is not None:
+                        raise ValueError(
+                            "Dispozicija je trajno zatvorena; može se samo ponovno otvoriti."
                         )
 
                 smije, poruka_prava = _smije_pisati(korisnik, kljuc, trenutni)

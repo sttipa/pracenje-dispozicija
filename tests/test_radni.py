@@ -308,6 +308,215 @@ def test_blokada_kupca_sprjecava_dispoziciju(client: TestClient) -> None:
     ) is not None
 
 
+def test_sumarija_zatvara_dispoziciju_i_vraca_ostatak_ugovoru(
+    client: TestClient,
+) -> None:
+    kupac_id = _novi_kupac("Kupac povrat", "110")
+    ugovor_id = _novi_ugovor(client, kupac_id, 100)
+    dispozicija_id = _nova_dispozicija(client, kupac_id, "D-POVRAT", 100, ugovor_id)
+
+    odgovor = client.post(
+        "/radni/otpreme/novo",
+        data=_otprema_podaci("P-POVRAT", dispozicija_id, 98.15),
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 303, odgovor.text
+
+    _prijavi(client, "JA")
+    odgovor = client.get("/radni?sekcija=dispozicije")
+    assert "Zatvori dispoziciju" in odgovor.text
+
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/zatvori", follow_redirects=False
+    )
+    assert odgovor.status_code == 303, odgovor.text
+
+    red = db.fetch_one(
+        """
+        SELECT kolicina, kolicina_eff, povratak_ugovoru, status, closed_at,
+               zatvorena_po, zatvorena_napomena
+        FROM dispozicija WHERE id = ?
+        """,
+        (dispozicija_id,),
+    )
+    assert red["kolicina_eff"] == pytest.approx(98.15)
+    assert red["povratak_ugovoru"] == pytest.approx(1.85)
+    assert red["status"] == "zatvorena"
+    assert red["closed_at"] is not None
+    assert red["zatvorena_po"] == _id("korisnik:sumarija:JA")
+    assert "vraćeno ugovoru" in red["zatvorena_napomena"]
+
+    preostalo = db.fetch_one(
+        """
+        SELECT u.kolicina_ugovorena - COALESCE((
+            SELECT SUM(COALESCE(d.kolicina_eff, d.kolicina))
+            FROM dispozicija d WHERE d.ugovor_id = u.id
+        ), 0) AS preostalo
+        FROM ugovor u WHERE u.id = ?
+        """,
+        (ugovor_id,),
+    )
+    assert preostalo["preostalo"] == pytest.approx(1.85)
+
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/obrisi", follow_redirects=False
+    )
+    assert odgovor.status_code == 400
+    assert "trajno zatvorena" in odgovor.text
+
+    otprema = db.fetch_one(
+        "SELECT id FROM otprema WHERE broj_popratnice = 'P-POVRAT'"
+    )
+    odgovor = client.post(
+        f"/radni/otpreme/{otprema['id']}/izmijeni",
+        data=_otprema_podaci("P-POVRAT", dispozicija_id, 98.15, True),
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 400
+    assert "trajno zatvorena" in odgovor.text
+
+    _prijavi(client, "ADM")
+    odgovor = client.post(
+        "/radni/dispozicije/novo",
+        data=_dispozicija_podaci(kupac_id, "D-PREKO", 2, ugovor_id),
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 400
+    assert "raspoloživo još 1.85" in odgovor.text
+    assert db.fetch_one("SELECT id FROM dispozicija WHERE broj = 'D-PREKO'") is None
+
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/vrati",
+        data={"razlog": "Potrebna dodatna otprema"},
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 303, odgovor.text
+    red = db.fetch_one(
+        """
+        SELECT kolicina_eff, povratak_ugovoru, status, closed_at, zatvorena_po
+        FROM dispozicija WHERE id = ?
+        """,
+        (dispozicija_id,),
+    )
+    assert red == {
+        "kolicina_eff": None,
+        "povratak_ugovoru": None,
+        "status": "otvorena",
+        "closed_at": None,
+        "zatvorena_po": None,
+    }
+    audit = db.fetch_one(
+        """
+        SELECT opis FROM audit
+        WHERE entitet = 'dispozicija' AND entitet_id = ?
+          AND radnja = 'vracanje_u_otvorenu'
+        """,
+        (dispozicija_id,),
+    )
+    assert audit is not None
+    assert "Potrebna dodatna otprema" in audit["opis"]
+
+
+def test_admin_moze_ponovno_otvoriti_automatski_zatvorenu_dispoziciju(
+    client: TestClient,
+) -> None:
+    kupac_id = _novi_kupac("Kupac auto reopen", "113")
+    ugovor_id = _novi_ugovor(client, kupac_id, 10)
+    dispozicija_id = _nova_dispozicija(client, kupac_id, "D-AUTO", 10, ugovor_id)
+    odgovor = client.post(
+        "/radni/otpreme/novo",
+        data=_otprema_podaci("P-AUTO", dispozicija_id, 10),
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 303, odgovor.text
+    assert db.fetch_one(
+        "SELECT status FROM dispozicija WHERE id = ?", (dispozicija_id,)
+    )["status"] == "zatvorena"
+
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/vrati", follow_redirects=False
+    )
+    assert odgovor.status_code == 303, odgovor.text
+    red = db.fetch_one(
+        "SELECT status, kolicina_eff, closed_at FROM dispozicija WHERE id = ?",
+        (dispozicija_id,),
+    )
+    assert red == {"status": "otvorena", "kolicina_eff": None, "closed_at": None}
+
+
+def test_samo_maticna_sumarija_moze_zatvoriti_dispoziciju(client: TestClient) -> None:
+    kupac_id = _novi_kupac("Kupac tuđa šumarija", "111")
+    ugovor_id = _novi_ugovor(client, kupac_id, 10)
+    podaci = _dispozicija_podaci(kupac_id, "D-JB", 10, ugovor_id)
+    podaci["sumarija_id"] = str(_id("sumarija:JB"))
+    odgovor = client.post(
+        "/radni/dispozicije/novo", data=podaci, follow_redirects=False
+    )
+    assert odgovor.status_code == 303, odgovor.text
+    dispozicija_id = int(
+        db.fetch_one("SELECT id FROM dispozicija WHERE broj = 'D-JB'")["id"]
+    )
+
+    _prijavi(client, "JA")
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/zatvori", follow_redirects=False
+    )
+    assert odgovor.status_code == 403
+    red = db.fetch_one(
+        "SELECT kolicina_eff, status FROM dispozicija WHERE id = ?",
+        (dispozicija_id,),
+    )
+    assert red == {"kolicina_eff": None, "status": "otvorena"}
+
+    _prijavi(client, "KOM")
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/zatvori", follow_redirects=False
+    )
+    assert odgovor.status_code == 403
+
+
+def test_ruzno_zatvaranje_dispozicije_nije_dopusteno(client: TestClient) -> None:
+    kupac_id = _novi_kupac("Kupac ručno", "112")
+    ugovor_id = _novi_ugovor(client, kupac_id, 10)
+    dispozicija_id = _nova_dispozicija(client, kupac_id, "D-RUCNO", 10, ugovor_id)
+
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/izmijeni",
+        data=_dispozicija_podaci(kupac_id, "D-RUCNO", 10, ugovor_id),
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 303, odgovor.text
+    podaci = _dispozicija_podaci(kupac_id, "D-RUCNO", 10, ugovor_id)
+    podaci["status"] = "zatvorena"
+    odgovor = client.post(
+        f"/radni/dispozicije/{dispozicija_id}/izmijeni",
+        data=podaci,
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 400
+    assert "Zatvori dispoziciju" in odgovor.text
+    red = db.fetch_one(
+        "SELECT status, kolicina_eff FROM dispozicija WHERE id = ?",
+        (dispozicija_id,),
+    )
+    assert red == {"status": "otvorena", "kolicina_eff": None}
+
+
+def test_hrvatski_znakovi_u_radnom_sucelju(client: TestClient) -> None:
+    odgovor = client.get("/radni?sekcija=dispozicije")
+    assert odgovor.status_code == 200
+    assert "Količina" in odgovor.text
+    assert "Šumarija" in odgovor.text
+    assert "Očisti" in odgovor.text
+    assert "Koli?" not in odgovor.text
+
+
+def test_radna_stranica_ima_scroll_na_vrh(client: TestClient) -> None:
+    html = client.get("/radni").text
+    assert "history.scrollRestoration = 'manual'" in html
+    assert "function vratiNaVrh()" in html
+
+
 def test_otprema_zatvara_dispoziciju_a_ponistenje_je_otvara(client: TestClient) -> None:
     kupac_id = _novi_kupac()
     ugovor_id = _novi_ugovor(client, kupac_id, 10)

@@ -186,6 +186,10 @@ CREATE TABLE IF NOT EXISTS dispozicija (
     created_by INTEGER REFERENCES korisnik(id),
     created_at TEXT,
     closed_at TEXT,
+    kolicina_eff REAL CHECK (kolicina_eff IS NULL OR (kolicina_eff >= 0 AND kolicina_eff < 1e308)),
+    povratak_ugovoru REAL CHECK (povratak_ugovoru IS NULL OR (povratak_ugovoru >= 0 AND povratak_ugovoru < 1e308)),
+    zatvorena_po INTEGER REFERENCES korisnik(id),
+    zatvorena_napomena TEXT,
     seed_key TEXT UNIQUE CHECK (seed_key IS NULL OR length(trim(seed_key)) > 0)
 );
 

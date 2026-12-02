@@ -359,6 +359,26 @@ def _migriraj_jn(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migriraj_dispozicija_povratak(conn: sqlite3.Connection) -> None:
+    stupci = {red["name"] for red in conn.execute("PRAGMA table_info(dispozicija)")}
+    if "kolicina_eff" not in stupci:
+        conn.execute(
+            "ALTER TABLE dispozicija ADD COLUMN kolicina_eff REAL "
+            "CHECK (kolicina_eff IS NULL OR (kolicina_eff >= 0 AND kolicina_eff < 1e308))"
+        )
+    if "povratak_ugovoru" not in stupci:
+        conn.execute(
+            "ALTER TABLE dispozicija ADD COLUMN povratak_ugovoru REAL "
+            "CHECK (povratak_ugovoru IS NULL OR (povratak_ugovoru >= 0 AND povratak_ugovoru < 1e308))"
+        )
+    if "zatvorena_po" not in stupci:
+        conn.execute(
+            "ALTER TABLE dispozicija ADD COLUMN zatvorena_po INTEGER REFERENCES korisnik(id)"
+        )
+    if "zatvorena_napomena" not in stupci:
+        conn.execute("ALTER TABLE dispozicija ADD COLUMN zatvorena_napomena TEXT")
+
+
 def init_schema() -> None:
     with connect() as conn:
         _migriraj_korisnik_prijavu(conn)
@@ -368,6 +388,7 @@ def init_schema() -> None:
         _migriraj_tipove_tr_pr(conn)
         _migriraj_dispozicija_bez_vrsta_klasa_fk(conn)
         _migriraj_jn(conn)
+        _migriraj_dispozicija_povratak(conn)
 
 
 def is_lock_error(exc: sqlite3.OperationalError) -> bool:

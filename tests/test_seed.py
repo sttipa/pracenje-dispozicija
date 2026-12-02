@@ -618,7 +618,12 @@ def test_seed_markeri_i_brojevi(env_db: Path) -> None:
 
 
 def test_sifarnici_dolaze_iz_staro_mp_f_i_j() -> None:
-    putanja = PROJECT_ROOT / "V1_Komercijala_TABLICA_2026.xlsx"
+    putanja = (
+        PROJECT_ROOT
+        / "instance"
+        / "uvoz"
+        / "V1_Komercijala_TABLICA_2026.xlsx"
+    )
     if not putanja.exists():
         pytest.skip("Excel datoteka nije uključena u čisti repozitorij")
     with warnings.catch_warnings():

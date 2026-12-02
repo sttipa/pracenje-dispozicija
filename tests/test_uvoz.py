@@ -9,7 +9,12 @@ from app import db
 from app.main import app
 from app.uvoz import uvozi_kupce_i_ugovore
 
-EXCEL = Path(__file__).resolve().parents[1] / "V1_Komercijala_TABLICA_2026.xlsx"
+EXCEL = (
+    Path(__file__).resolve().parents[1]
+    / "instance"
+    / "uvoz"
+    / "V1_Komercijala_TABLICA_2026.xlsx"
+)
 
 
 def preskoci_bez_excela() -> None:
