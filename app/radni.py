@@ -23,13 +23,15 @@ from .pdf import pdf_dispozicije as _pdf_dispozicije
 from .pdf import pdf_ugovori as _pdf_ugovori
 from .pdf import wrap_za_pdf as _wrap_za_pdf
 from .uvoz import uvozi_kupce_i_ugovore
+from .validacija import broj as _broj
+from .validacija import checkbox as _checkbox
+from .validacija import datum as _datum
+from .validacija import iznos as _iznos
+from .validacija import tekst as _tekst
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
 
-DATUM_OBRAZAC = re.compile(r"\d{4}-\d{2}-\d{2}")
-TRUTHY = {"1", "on", "true", "yes", "da"}
-FALSY = {"0", "off", "false", "no", "ne", ""}
 TIP_OPCIJE = (
     {"value": "TR", "label": "TR — trupci"},
     {"value": "PR", "label": "PR — prostorno drvo"},
@@ -436,81 +438,6 @@ def _zabrana_dokumenata(request: Request, korisnik: dict[str, Any]):
     if not smije:
         return _render(request, greska=poruka, status_code=403)
     return None
-
-
-def _tekst(forma: Any, ime: str, natpis: str, obavezan: bool = True) -> str | None:
-    sirovo = forma.get(ime)
-    if sirovo is None:
-        if obavezan:
-            raise ValueError(f"{natpis} je obavezno polje.")
-        return None
-    if not isinstance(sirovo, str):
-        raise ValueError(f"{natpis} mora biti tekstno polje.")
-    tekst = sirovo.strip()
-    if not tekst and obavezan:
-        raise ValueError(f"{natpis} je obavezno polje.")
-    return tekst or None
-
-
-def _broj(
-    forma: Any, ime: str, natpis: str, obavezan: bool = True, cijeli: bool = False
-) -> int | float | None:
-    tekst = _tekst(forma, ime, natpis, obavezan)
-    if tekst is None:
-        return None
-    try:
-        vrijednost = float(tekst.replace(",", "."))
-    except ValueError as exc:
-        raise ValueError(f"{natpis} mora biti broj.") from exc
-    if not math.isfinite(vrijednost) or vrijednost <= 0:
-        raise ValueError(f"{natpis} mora biti pozitivan broj.")
-    if cijeli:
-        if not vrijednost.is_integer():
-            raise ValueError(f"{natpis} mora biti cijeli broj.")
-        vrijednost = int(vrijednost)
-        if not 2000 <= vrijednost <= 2100:
-            raise ValueError(f"{natpis} mora biti između 2000. i 2100.")
-    return vrijednost
-
-
-def _iznos(forma: Any, ime: str, natpis: str) -> float:
-    tekst = _tekst(forma, ime, natpis)
-    if tekst is None:
-        raise ValueError(f"{natpis} je obavezno polje.")
-    try:
-        vrijednost = float(tekst.replace(",", "."))
-    except ValueError as exc:
-        raise ValueError(f"{natpis} mora biti broj.") from exc
-    if not math.isfinite(vrijednost) or vrijednost == 0:
-        raise ValueError(f"{natpis} mora biti različit od nule.")
-    return round(vrijednost, 2)
-
-
-def _datum(forma: Any, ime: str, natpis: str, obavezan: bool = True) -> str | None:
-    tekst = _tekst(forma, ime, natpis, obavezan)
-    if tekst is None:
-        return None
-    if not DATUM_OBRAZAC.fullmatch(tekst):
-        raise ValueError(f"{natpis} mora biti datum u obliku GGGG-MM-DD.")
-    try:
-        date.fromisoformat(tekst)
-    except ValueError as exc:
-        raise ValueError(f"{natpis} nije stvarni datum.") from exc
-    return tekst
-
-
-def _checkbox(forma: Any, ime: str) -> int:
-    sirovo = forma.get(ime)
-    if sirovo is None:
-        return 0
-    if not isinstance(sirovo, str):
-        raise ValueError("Zastavica mora imati ispravnu vrijednost.")
-    normalizirano = sirovo.strip().lower()
-    if normalizirano in TRUTHY:
-        return 1
-    if normalizirano in FALSY:
-        return 0
-    raise ValueError("Zastavica ima nepoznatu vrijednost.")
 
 
 def _etiketa(red: dict[str, Any]) -> str:
