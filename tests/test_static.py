@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+@pytest.fixture
+def env_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    putanja = tmp_path / "dispozicije.db"
+    monkeypatch.setenv("DISPOZICIJE_DB", str(putanja))
+    return putanja
+
+
+def test_zajednicki_css_se_posluzuje(env_db: Path) -> None:
+    with TestClient(app) as klijent:
+        odgovor = klijent.get("/static/app.css")
+    assert odgovor.status_code == 200
+    assert ".radni .panel" in odgovor.text
+    assert ".registri .obrasci" in odgovor.text
+    assert ".audit .filter" in odgovor.text
+
+
+def test_stranice_koriste_zajednicki_css(env_db: Path) -> None:
+    with TestClient(app) as klijent:
+        prijava = klijent.post(
+            "/prijava", data={"kod": "ADM", "pin": "1234"}, follow_redirects=False
+        )
+        assert prijava.status_code == 303
+        radni = klijent.get("/radni")
+        audit = klijent.get("/audit")
+        registri = klijent.get("/registri")
+    for odgovor in (radni, audit, registri):
+        assert odgovor.status_code == 200
+        assert 'href="/static/app.css"' in odgovor.text

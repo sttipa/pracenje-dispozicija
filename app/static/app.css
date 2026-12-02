@@ -1,0 +1,92 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
+h1, h2, h3, h4 { margin-bottom: .5rem; }
+nav a { margin-right: 1rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #ccd3dc; text-align: left; }
+.poruka, .greska, .upozorenje-poruka { padding: .75rem 1rem; border-radius: .4rem; margin-bottom: 1rem; }
+.poruka { background: #e5f5e8; }
+.greska { background: #fde8e8; }
+.upozorenje-poruka { background: #fff4ce; color: #6b4e00; }
+.opasno { background: #fff1f1; color: #8a1c1c; }
+
+.radni header .korisnik { float: right; text-align: right; font-size: .9rem; }
+.radni header form.uvoz { margin-top: .75rem; }
+.radni .tabovi { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 2px solid #ccd3dc; margin: 1rem 0; }
+.radni .filter { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin: .75rem 0; padding: .6rem; border: 1px solid #ccd3dc; border-radius: .4rem; background: #fafbfc; }
+.radni .filter label { display: block; font-size: .8rem; margin-bottom: .2rem; }
+.radni .filter input, .radni .filter select { padding: .35rem; }
+.radni .filter button[type="submit"] { padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff; background: #1d5fa8; border: 0; border-radius: .35rem; cursor: pointer; box-shadow: 0 1px 2px #b9c7d8; }
+.radni .filter button[type="submit"]:hover { background: #164a86; }
+.radni .filter button[type="submit"]:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+.radni .korisnik button[type="submit"] { padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff; background: #6fae86; border: 0; border-radius: .35rem; cursor: pointer; box-shadow: 0 1px 2px #c3d9c8; }
+.radni .korisnik button[type="submit"]:hover { background: #5c9673; }
+.radni .korisnik button[type="submit"]:focus-visible { outline: 3px solid #a8d8b9; outline-offset: 2px; }
+.radni .tab { padding: .6rem 1rem; border: 1px solid #ccd3dc; border-bottom: 0; border-radius: .4rem .4rem 0 0; background: #f4f6f8; cursor: pointer; }
+.radni .tab.aktivan { background: #fff; font-weight: 700; border-color: #55606f; }
+.radni .panel { display: none; border: 1px solid #ccd3dc; border-top: 0; border-radius: 0 0 .5rem .5rem; padding: 1rem; background: #fff; }
+.radni .panel.aktivan { display: block; }
+.radni table { margin-bottom: .5rem; font-size: .9rem; }
+.radni th, .radni td { padding: .35rem .5rem; }
+.radni th a { color: inherit; text-decoration: none; }
+.radni th a:hover { text-decoration: underline; }
+.radni .radnje { white-space: nowrap; }
+.radni .radnje a { margin-right: .5rem; }
+.radni .gumb { display: inline-block; padding: .45rem .8rem; border: 1px solid #55606f; border-radius: .35rem; text-decoration: none; color: #1c2430; margin-bottom: .75rem; }
+.radni .obrazac { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .9rem; margin: .75rem 0; background: #fafbfc; }
+.radni .polje { margin-bottom: .5rem; }
+.radni .polje-greska input, .radni .polje-greska select { border: 2px solid #b3261e; background: #fff5f5; }
+.radni .polje-greska label { color: #b3261e; }
+.radni .upozorenje-narancasto { background: #ffd8a8 !important; color: #7a3d00; font-weight: 600; }
+.radni .polje label { display: block; font-size: .85rem; margin-bottom: .2rem; }
+.radni .polje small { display: block; color: #55606f; font-size: .78rem; margin-top: .2rem; }
+.radni .polje input[type="text"], .radni .polje input[type="password"], .radni .polje input[type="number"],
+.radni .polje input[type="date"], .radni .polje select { width: 100%; padding: .35rem; box-sizing: border-box; }
+.radni .upozorenje { margin: .4rem 0; padding: .5rem .6rem; border-radius: .35rem; background: #fde8e8; color: #8a1c1c; font-weight: 600; }
+.radni .blokiran { color: #8a1c1c; font-weight: 600; }
+.radni .blokiran-redak { background: #ffe3e3; }
+.radni .blokiran-redak td { color: #6b1414; }
+.radni .jn-neplaceno-redak { background: #ffc9c9; }
+.radni .jn-neplaceno-redak td { color: #6b1414; font-weight: 600; }
+.radni .badge-blokiran { display: inline-block; margin-left: .4rem; padding: .1rem .35rem; border-radius: .25rem; background: #c62828; color: #fff; font-size: .72rem; font-weight: 700; }
+.radni .badge-rok { display: inline-block; margin-left: .4rem; padding: .1rem .35rem; border-radius: .25rem; background: #8a1c1c; color: #fff; font-size: .72rem; font-weight: 700; }
+.radni .izjave { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .75rem; margin: .75rem 0; background: #fff8e1; }
+.radni .izjava-pozitivna { color: #15652f; font-weight: 600; }
+.radni .izjava-negativna { color: #8a1c1c; font-weight: 600; }
+.radni .dokument-raspored { display: grid; grid-template-columns: minmax(320px, 42%) 1fr; gap: 1rem; align-items: start; }
+.radni .dokument-kupci table { margin-bottom: 0; }
+.radni .dokument-kupci tr.odabran { background: #e8f2ff; }
+.radni .dokument-kupci td a { font-weight: 600; text-decoration: none; }
+.radni .dokument-kupci td a:hover { text-decoration: underline; }
+.radni .dokument-detalji { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .9rem; background: #fafbfc; min-height: 12rem; }
+.radni .dokument-grupa { border: 1px solid #d7dee8; border-radius: .4rem; padding: .7rem; margin: .75rem 0; background: #fff; }
+.radni .dokument-kartice { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; margin-top: .6rem; }
+.radni .dokument-kartica { border: 1px solid #d7dee8; border-radius: .4rem; padding: .6rem; background: #f7f9fc; }
+.radni .dokument-kartica a { font-weight: 600; word-break: break-word; }
+.radni .dokument-kartica small { display: block; color: #55606f; margin: .3rem 0; }
+.radni .dokument-kartica form { margin-top: .4rem; }
+.radni .dokument-upload { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
+.radni .dokument-upload input[type="file"] { max-width: 210px; }
+.radni .dokument-prazno { color: #8a94a2; }
+.radni .brojac { color: #55606f; font-size: .85rem; }
+.radni .stranice { display: flex; gap: 1rem; align-items: center; font-size: .9rem; }
+
+.registri section { border-top: 1px solid #ccd3dc; padding: 1.5rem 0; }
+.registri table { margin-bottom: 1rem; }
+.registri th, .registri td { padding: .4rem .6rem; }
+.registri .obrasci { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.registri .obrazac { border: 1px solid #ccd3dc; border-radius: .4rem; padding: 1rem; min-width: 18rem; }
+.registri .polje { margin-bottom: .6rem; }
+.registri .polje label { display: block; font-size: .85rem; margin-bottom: .2rem; }
+.registri .polje input[type="text"], .registri .polje input[type="number"], .registri .polje input[type="date"],
+.registri .polje select { width: 100%; padding: .35rem; box-sizing: border-box; }
+
+.audit .filter { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin: 1.5rem 0; }
+.audit .filter div { display: flex; flex-direction: column; }
+.audit .filter label { font-size: .85rem; margin-bottom: .2rem; }
+.audit .filter input, .audit .filter select { padding: .35rem; }
+.audit table { margin-bottom: 1rem; }
+.audit th, .audit td { padding: .4rem .6rem; vertical-align: top; }
+.audit th { background: #f2f5f9; }
+.audit .brojac { color: #4a5866; }
+.audit .stranice a, .audit .stranice span { margin-right: 1rem; }
+.audit .prazno { color: #4a5866; font-style: italic; }

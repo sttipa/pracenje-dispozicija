@@ -1675,8 +1675,10 @@ def test_upload_i_brisanje_dokumenta_pisu_u_audit(client: TestClient) -> None:
 
 def test_gumb_filtriraj_je_istaknut(client: TestClient) -> None:
     html = client.get("/radni").text
-    assert '.filter button[type="submit"]' in html
-    assert "background: #1d5fa8" in html
+    assert 'href="/static/app.css"' in html
+    css = client.get("/static/app.css").text
+    assert '.radni .filter button[type="submit"]' in css
+    assert "background: #1d5fa8" in css
 
 
 def test_tab_dokumenta_grupira_pdfove_po_kupcu_i_ugovoru(client: TestClient) -> None:

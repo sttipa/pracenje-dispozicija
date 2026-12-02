@@ -5,77 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }</script>
   <title>Radni modul — Dispozicije</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
-    h1, h2, h3, h4 { margin-bottom: .5rem; }
-    header .korisnik { float: right; text-align: right; font-size: .9rem; }
-    header form.uvoz { margin-top: .75rem; }
-    .tabovi { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 2px solid #ccd3dc; margin: 1rem 0; }
-    .filter { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin: .75rem 0; padding: .6rem; border: 1px solid #ccd3dc; border-radius: .4rem; background: #fafbfc; }
-    .filter label { display: block; font-size: .8rem; margin-bottom: .2rem; }
-    .filter input, .filter select { padding: .35rem; }
-    .filter button[type="submit"] { padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff; background: #1d5fa8; border: 0; border-radius: .35rem; cursor: pointer; box-shadow: 0 1px 2px #b9c7d8; }
-    .filter button[type="submit"]:hover { background: #164a86; }
-    .filter button[type="submit"]:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
-    .korisnik button[type="submit"] { padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff; background: #6fae86; border: 0; border-radius: .35rem; cursor: pointer; box-shadow: 0 1px 2px #c3d9c8; }
-    .korisnik button[type="submit"]:hover { background: #5c9673; }
-    .korisnik button[type="submit"]:focus-visible { outline: 3px solid #a8d8b9; outline-offset: 2px; }
-    .tab { padding: .6rem 1rem; border: 1px solid #ccd3dc; border-bottom: 0; border-radius: .4rem .4rem 0 0; background: #f4f6f8; cursor: pointer; }
-    .tab.aktivan { background: #fff; font-weight: 700; border-color: #55606f; }
-    .panel { display: none; border: 1px solid #ccd3dc; border-top: 0; border-radius: 0 0 .5rem .5rem; padding: 1rem; background: #fff; }
-    .panel.aktivan { display: block; }
-    table { border-collapse: collapse; width: 100%; margin-bottom: .5rem; font-size: .9rem; }
-    th, td { border: 1px solid #ccd3dc; padding: .35rem .5rem; text-align: left; }
-    th a { color: inherit; text-decoration: none; }
-    th a:hover { text-decoration: underline; }
-    .radnje { white-space: nowrap; }
-    .radnje a { margin-right: .5rem; }
-    .gumb { display: inline-block; padding: .45rem .8rem; border: 1px solid #55606f; border-radius: .35rem; text-decoration: none; color: #1c2430; margin-bottom: .75rem; }
-    .obrazak { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .9rem; margin: .75rem 0; background: #fafbfc; }
-    .polje { margin-bottom: .5rem; }
-    .polje-greska input, .polje-greska select { border: 2px solid #b3261e; background: #fff5f5; }
-    .polje-greska label { color: #b3261e; }
-    .upozorenje-narancasto { background: #ffd8a8 !important; color: #7a3d00; font-weight: 600; }
-    .polje label { display: block; font-size: .85rem; margin-bottom: .2rem; }
-    .polje small { display: block; color: #55606f; font-size: .78rem; margin-top: .2rem; }
-    .polje input[type="text"], .polje input[type="password"], .polje input[type="number"],
-    .polje input[type="date"], .polje select { width: 100%; padding: .35rem; box-sizing: border-box; }
-    .poruka, .greska, .upozorenje-poruka { padding: .75rem 1rem; border-radius: .4rem; margin-bottom: 1rem; }
-    .poruka { background: #e5f5e8; }
-    .greska { background: #fde8e8; }
-    .upozorenje-poruka { background: #fff4ce; color: #6b4e00; }
-    .upozorenje { margin: .4rem 0; padding: .5rem .6rem; border-radius: .35rem; background: #fde8e8; color: #8a1c1c; font-weight: 600; }
-    .opasno { background: #fff1f1; color: #8a1c1c; }
-    .blokiran { color: #8a1c1c; font-weight: 600; }
-    .blokiran-redak { background: #ffe3e3; }
-    .blokiran-redak td { color: #6b1414; }
-    .jn-neplaceno-redak { background: #ffc9c9; }
-    .jn-neplaceno-redak td { color: #6b1414; font-weight: 600; }
-    .badge-blokiran { display: inline-block; margin-left: .4rem; padding: .1rem .35rem; border-radius: .25rem; background: #c62828; color: #fff; font-size: .72rem; font-weight: 700; }
-    .badge-rok { display: inline-block; margin-left: .4rem; padding: .1rem .35rem; border-radius: .25rem; background: #8a1c1c; color: #fff; font-size: .72rem; font-weight: 700; }
-    .izjave { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .75rem; margin: .75rem 0; background: #fff8e1; }
-    .izjava-pozitivna { color: #15652f; font-weight: 600; }
-    .izjava-negativna { color: #8a1c1c; font-weight: 600; }
-    .dokument-raspored { display: grid; grid-template-columns: minmax(320px, 42%) 1fr; gap: 1rem; align-items: start; }
-    .dokument-kupci table { margin-bottom: 0; }
-    .dokument-kupci tr.odabran { background: #e8f2ff; }
-    .dokument-kupci td a { font-weight: 600; text-decoration: none; }
-    .dokument-kupci td a:hover { text-decoration: underline; }
-    .dokument-detalji { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .9rem; background: #fafbfc; min-height: 12rem; }
-    .dokument-grupa { border: 1px solid #d7dee8; border-radius: .4rem; padding: .7rem; margin: .75rem 0; background: #fff; }
-    .dokument-kartice { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; margin-top: .6rem; }
-    .dokument-kartica { border: 1px solid #d7dee8; border-radius: .4rem; padding: .6rem; background: #f7f9fc; }
-    .dokument-kartica a { font-weight: 600; word-break: break-word; }
-    .dokument-kartica small { display: block; color: #55606f; margin: .3rem 0; }
-    .dokument-kartica form { margin-top: .4rem; }
-    .dokument-upload { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
-    .dokument-upload input[type="file"] { max-width: 210px; }
-    .dokument-prazno { color: #8a94a2; }
-    .brojac { color: #55606f; font-size: .85rem; }
-    .stranice { display: flex; gap: 1rem; align-items: center; font-size: .9rem; }
-  </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
+<body class="radni">
 {% macro prikazi_obrazac(obrazac) %}
   <form id="{{ obrazac.id }}" method="post" action="{{ obrazac.akcija }}" class="obrazak">
     <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">

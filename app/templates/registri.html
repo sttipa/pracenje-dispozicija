@@ -4,26 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registri — Dispozicije</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
-    h1, h2, h4 { margin-bottom: .5rem; }
-    nav a { margin-right: 1rem; }
-    section { border-top: 1px solid #ccd3dc; padding: 1.5rem 0; }
-    table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
-    th, td { border: 1px solid #ccd3dc; padding: .4rem .6rem; text-align: left; }
-    .obrasci { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
-    .obrazac { border: 1px solid #ccd3dc; border-radius: .4rem; padding: 1rem; min-width: 18rem; }
-    .polje { margin-bottom: .6rem; }
-    .polje label { display: block; font-size: .85rem; margin-bottom: .2rem; }
-    .polje input[type="text"], .polje input[type="number"], .polje input[type="date"],
-    .polje select { width: 100%; padding: .35rem; box-sizing: border-box; }
-    .poruka, .greska { padding: .75rem 1rem; border-radius: .4rem; margin-bottom: 1rem; }
-    .poruka { background: #e5f5e8; }
-    .greska { background: #fde8e8; }
-    .opasno { background: #fff1f1; color: #8a1c1c; }
-  </style>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
+<body class="registri">
 {% macro prikazi_obrazac(obrazac) %}
   <div>
     <h4>{{ 'Izmjena zapisa #' ~ obrazac.zapis_id if obrazac.zapis_id else 'Novi zapis' }}</h4>
