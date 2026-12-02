@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS ugovor (
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_ugovor_kljuc
     ON ugovor(godina, kupac_id, vrsta_id, klasa_id, tip);
+CREATE INDEX IF NOT EXISTS ix_ugovor_kupac ON ugovor(kupac_id);
 
 CREATE TABLE IF NOT EXISTS izjava (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -201,6 +202,9 @@ CREATE TABLE IF NOT EXISTS dispozicija (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_dispozicija_broj ON dispozicija(upper(trim(broj)));
+CREATE INDEX IF NOT EXISTS ix_dispozicija_sumarija
+    ON dispozicija(sumarija_id, status);
+CREATE INDEX IF NOT EXISTS ix_dispozicija_ugovor ON dispozicija(ugovor_id);
 
 CREATE TABLE IF NOT EXISTS otprema (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -222,6 +226,8 @@ CREATE TABLE IF NOT EXISTS otprema (
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_otprema_broj_popratnice
     ON otprema(upper(trim(broj_popratnice)));
+CREATE INDEX IF NOT EXISTS ix_otprema_dispozicija ON otprema(dispozicija_id);
+CREATE INDEX IF NOT EXISTS ix_otprema_datum ON otprema(datum);
 
 CREATE TABLE IF NOT EXISTS stop_potvrda (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -249,6 +255,9 @@ CREATE TABLE IF NOT EXISTS audit (
         AND date(datum) = datum
     )
 );
+
+CREATE INDEX IF NOT EXISTS ix_audit_datum ON audit(datum, id);
+CREATE INDEX IF NOT EXISTS ix_audit_entitet ON audit(entitet, entitet_id);
 
 CREATE TABLE IF NOT EXISTS uvoz_csv (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

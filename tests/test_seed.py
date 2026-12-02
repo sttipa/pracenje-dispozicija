@@ -1008,3 +1008,77 @@ def test_backup_retention(
             db.napravi_backup(conn)
 
     assert len(list(direktorij.glob("dispozicije-*.db"))) == 2
+
+
+INDEKSI_VERZIJE_2 = {
+    "ix_ugovor_kupac",
+    "ix_dispozicija_sumarija",
+    "ix_dispozicija_ugovor",
+    "ix_otprema_dispozicija",
+    "ix_otprema_datum",
+    "ix_audit_datum",
+    "ix_audit_entitet",
+}
+
+
+def test_indeksi_za_filtre_postoje(env_db: Path) -> None:
+    seed_database()
+    nazivi = {
+        red["name"]
+        for red in db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'index'")
+    }
+    assert INDEKSI_VERZIJE_2 <= nazivi
+
+
+def test_migracija_na_verziju_2_dodaje_indekse(env_db: Path) -> None:
+    conn = sqlite3.connect(env_db)
+    try:
+        conn.executescript(db.SCHEMA_PATH.read_text(encoding="utf-8"))
+        for naziv in INDEKSI_VERZIJE_2:
+            conn.execute(f"DROP INDEX IF EXISTS {naziv}")
+        conn.execute("PRAGMA user_version = 1")
+        conn.commit()
+    finally:
+        conn.close()
+
+    db.init_schema()
+
+    with db.connect() as conn:
+        verzija = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        nazivi = {
+            red["name"]
+            for red in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
+        }
+    assert verzija == 2
+    assert INDEKSI_VERZIJE_2 <= nazivi
+
+
+def test_admin_mijenja_pin_korisnika(client: TestClient) -> None:
+    kom = db.fetch_one("SELECT id FROM korisnik WHERE kod = 'KOM'")
+    assert kom is not None
+
+    odgovor = client.post(
+        f"/registri/korisnici/{kom['id']}/izmijeni",
+        data={
+            "ime": "Komercijala",
+            "kod": "KOM",
+            "pin": "5678",
+            "uloga": "komercijala",
+            "sumarija_id": "",
+            "aktivan": "1",
+        },
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 303, odgovor.text
+
+    with TestClient(app) as novi:
+        novi_pin = novi.post(
+            "/prijava", data={"kod": "KOM", "pin": "5678"}, follow_redirects=False
+        )
+        assert novi_pin.status_code == 303
+
+    with TestClient(app) as stari:
+        stari_pin = stari.post(
+            "/prijava", data={"kod": "KOM", "pin": "1234"}, follow_redirects=False
+        )
+        assert stari_pin.status_code == 400

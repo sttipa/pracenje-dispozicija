@@ -382,7 +382,7 @@ def _migriraj_dispozicija_povratak(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE dispozicija ADD COLUMN zatvorena_napomena TEXT")
 
 
-SCHEMA_VERZIJA = 1
+SCHEMA_VERZIJA = 2
 
 
 def _env_int(ime: str, zadano: int) -> int:
@@ -448,10 +448,27 @@ def _migracija_1(conn: sqlite3.Connection) -> None:
     _migriraj_dispozicija_povratak(conn)
 
 
+def _migracija_2(conn: sqlite3.Connection) -> None:
+    """Dodaje kompozitne indekse za česte filtre i sortiranja."""
+    indeksi = (
+        "CREATE INDEX IF NOT EXISTS ix_ugovor_kupac ON ugovor(kupac_id)",
+        "CREATE INDEX IF NOT EXISTS ix_dispozicija_sumarija "
+        "ON dispozicija(sumarija_id, status)",
+        "CREATE INDEX IF NOT EXISTS ix_dispozicija_ugovor ON dispozicija(ugovor_id)",
+        "CREATE INDEX IF NOT EXISTS ix_otprema_dispozicija ON otprema(dispozicija_id)",
+        "CREATE INDEX IF NOT EXISTS ix_otprema_datum ON otprema(datum)",
+        "CREATE INDEX IF NOT EXISTS ix_audit_datum ON audit(datum, id)",
+        "CREATE INDEX IF NOT EXISTS ix_audit_entitet ON audit(entitet, entitet_id)",
+    )
+    for sql in indeksi:
+        conn.execute(sql)
+
+
 # Kad god se mijenja shema, povećaj SCHEMA_VERZIJA i dodaj odgovarajuću
 # funkciju u MIGRACIJE. Postojeće baze se migriraju inkrementalno.
 MIGRACIJE = {
     1: _migracija_1,
+    2: _migracija_2,
 }
 
 
