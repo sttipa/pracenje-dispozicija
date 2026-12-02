@@ -947,3 +947,12 @@ def test_migracija_stare_blokade_omogucuje_prazan_datum_do(env_db: Path) -> None
             "SELECT blokada_do FROM kupac WHERE id = ?", (red["id"],)
         ).fetchone()
     assert azurirano["blokada_do"] is None
+
+
+def test_wal_je_ukljucen(env_db: Path) -> None:
+    seed_database()
+    with db.connect() as conn:
+        rezim = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        sinhroni = conn.execute("PRAGMA synchronous").fetchone()[0]
+    assert str(rezim).lower() == "wal"
+    assert int(sinhroni) == 1
