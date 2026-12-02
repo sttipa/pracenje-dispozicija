@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import math
 import os
 import re
@@ -7,7 +8,7 @@ import secrets
 import sqlite3
 import unicodedata
 from datetime import date, datetime
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -1910,6 +1911,7 @@ def build_context(
     uneseno: dict[str, Any] | None = None,
     upozorenje: str | None = None,
     sekcija: str | None = None,
+    izvoz: bool = False,
 ) -> dict[str, Any]:
     korisnik = auth.trenutni_korisnik(request)
     uloga = korisnik["uloga"] if korisnik else "sumarija"
@@ -2053,9 +2055,11 @@ def build_context(
         redoslijed: str,
     ) -> tuple[list[dict[str, Any]], int]:
         ukupno = int(conn.execute(f"{broj_upit} {uvjet}", parametri).fetchone()[0])
+        limit = -1 if izvoz else STRANICA_VELICINA
+        offset = 0 if izvoz else (stranica - 1) * STRANICA_VELICINA
         redovi = conn.execute(
             f"{odabir} {uvjet} {redoslijed} LIMIT ? OFFSET ?",
-            (*parametri, STRANICA_VELICINA, (stranica - 1) * STRANICA_VELICINA),
+            (*parametri, limit, offset),
         ).fetchall()
         return [dict(red) for red in redovi], ukupno
 
@@ -2498,6 +2502,19 @@ def build_context(
         for kljuc, ukupno in ukupno_stranica.items()
     }
 
+    def _izvoz_url(kljuc: str) -> str:
+        parametri: dict[str, Any] = {"sekcija": kljuc}
+        parametri.update(
+            {
+                ime: vrijednost
+                for ime, vrijednost in filteri[kljuc].items()
+                if vrijednost not in (None, "")
+            }
+        )
+        return "/radni/izvoz?" + urlencode(parametri)
+
+    izvoz_urls = {kljuc: _izvoz_url(kljuc) for kljuc in filteri}
+
     return {
         "request": request,
         "korisnik": korisnik,
@@ -2521,6 +2538,8 @@ def build_context(
         "pdf_url": _pdf_url(request),
         "pdf_url_jn": _pdf_url_jn(request),
         "pdf_url_ugovori": _pdf_url_ugovori(request),
+        "izvoz_url": izvoz_urls.get(aktivna_sekcija, "/radni/izvoz"),
+        "izvoz_urls": izvoz_urls,
         "obrasci": obrasci,
         "izjave": izjave,
         "dokumenti": dokumenti,
@@ -3337,6 +3356,55 @@ def _pdf_ugovori(redovi: list[dict[str, Any]], korisnik: dict[str, Any]) -> byte
 
     pdf.save()
     return izlaz.getvalue()
+
+
+def _csv_celija(vrijednost: Any) -> str:
+    if vrijednost is None:
+        return ""
+    if isinstance(vrijednost, bool):
+        return "DA" if vrijednost else "NE"
+    tekst = str(vrijednost)
+    if tekst[:1] in {"=", "+", "-", "@"}:
+        try:
+            float(tekst)
+        except ValueError:
+            return "'" + tekst
+    return tekst
+
+
+@router.get("/radni/izvoz")
+def izvoz_csv(request: Request):
+    _provjeri_pokretanje(request)
+    korisnik, odgovor = _trazena_prijava(request)
+    if odgovor is not None:
+        return odgovor
+    try:
+        kontekst = build_context(request, izvoz=True)
+    except sqlite3.OperationalError as exc:
+        if db.is_lock_error(exc):
+            raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.") from exc
+        raise HTTPException(500, "Greška baze podataka.") from exc
+    sekcija = request.query_params.get("sekcija", "")
+    dopustene = {tab["kljuc"] for tab in kontekst["tabovi"]}
+    if sekcija not in dopustene or sekcija not in kontekst["podaci"]:
+        raise HTTPException(400, "Nepoznata sekcija za izvoz.")
+    redovi = kontekst["podaci"][sekcija]
+    izlaz = StringIO()
+    pisac = csv.writer(izlaz, delimiter=";", lineterminator="\r\n")
+    if redovi:
+        stupci = list(redovi[0].keys())
+        pisac.writerow(stupci)
+        for red in redovi:
+            pisac.writerow([_csv_celija(red.get(stupac)) for stupac in stupci])
+    else:
+        pisac.writerow(["Nema podataka za odabrane filtre."])
+    sadrzaj = ("\ufeff" + izlaz.getvalue()).encode("utf-8")
+    naziv = f"izvoz-{sekcija}-{date.today().isoformat()}.csv"
+    return Response(
+        content=sadrzaj,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{naziv}"'},
+    )
 
 
 @router.get("/radni/ugovori/ispis-pdf")
