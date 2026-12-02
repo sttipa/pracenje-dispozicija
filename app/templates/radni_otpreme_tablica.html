@@ -1,0 +1,54 @@
+{% macro stupac(kljuc, stupac, natpis) %}
+  {% set prefiks = {'otpreme': 'otp', 'jn_popratnice': 'jnp'}[kljuc] %}
+  {% if stupac in sort_urls.get(kljuc, {}) %}
+    {% set trenutni = filteri[kljuc][prefiks ~ '_sort'] %}
+    {% set smjer = filteri[kljuc][prefiks ~ '_smjer'] %}
+    {% set strelica = '' if trenutni != stupac else (' ▼' if smjer == 'desc' else ' ▲') %}
+    <a href="{{ sort_urls[kljuc][stupac] }}">{{ natpis }}{{ strelica }}</a>
+  {% else %}{{ natpis }}{% endif %}
+{% endmacro %}
+{% set prefiks = {'otpreme': 'otp', 'jn_popratnice': 'jnp'}[sekcija] %}
+{% set f = filteri[sekcija] %}
+<form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+  <input type="hidden" name="sekcija" value="{{ sekcija }}">
+  <div><label for="{{ prefiks }}-pretraga">Pretraga</label><input id="{{ prefiks }}-pretraga" type="text" name="{{ prefiks }}_pretraga" placeholder="popratnica, dispozicija, kupac, šumarija, vrsta" value="{{ f[prefiks ~ '_pretraga'] }}"></div>
+  <div><label for="{{ prefiks }}-ponistena">Poništena</label><select id="{{ prefiks }}-ponistena" name="{{ prefiks }}_ponistena"><option value="">Sve</option><option value="0" {% if f[prefiks ~ '_ponistena'] == '0' %}selected{% endif %}>ne</option><option value="1" {% if f[prefiks ~ '_ponistena'] == '1' %}selected{% endif %}>da</option></select></div>
+  <div><label for="{{ prefiks }}-min-kolicina">Količina veća od (m³)</label><input id="{{ prefiks }}-min-kolicina" type="number" name="{{ prefiks }}_min_kolicina" step="any" min="0" placeholder="npr. 1,5" value="{{ f[prefiks ~ '_min_kolicina'] if f[prefiks ~ '_min_kolicina'] is not none else '' }}"></div>
+  <button type="submit">Filtriraj</button>
+  <a href="/radni?sekcija={{ sekcija }}">Očisti</a>
+</form>
+<p class="brojac">{{ podaci[sekcija]|length }} prikazano / {{ brojevi[sekcija] }} ukupno</p>
+<table>
+  <thead><tr>
+    <th>{{ stupac(sekcija, 'broj', 'Popratnica') }}</th>
+    <th>{{ stupac(sekcija, 'datum', 'Datum') }}</th>
+    <th>{{ stupac(sekcija, 'dispozicija', 'JN dispozicija' if sekcija == 'jn_popratnice' else 'Dispozicija') }}</th>
+    <th>{{ stupac(sekcija, 'sumarija', 'Šumarija') }}</th>
+    <th>{{ stupac(sekcija, 'kupac', 'Kupac') }}</th>
+    <th>{{ stupac(sekcija, 'vrsta', 'Vrsta/klasa') }}</th>
+    <th>{{ stupac(sekcija, 'kolicina', 'Količina') }}</th>
+    <th>{{ stupac(sekcija, 'ponistena', 'Poništena') }}</th>
+    {% if moze_pisati[sekcija] %}<th>Akcija</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for red in podaci[sekcija] %}
+    <tr>
+      <td>{{ red.broj_popratnice }}</td><td>{{ red.datum }}</td><td>{{ red.dispozicija }}</td>
+      <td>{{ red.sumarija }}</td><td>{{ red.kupac }}</td>
+      <td>{{ red.vrsta }}-{{ red.klasa }}-{{ red.tip }}</td>
+      <td>{{ '%.2f'|format(red.kolicina) }}</td>
+      <td>{% if red.ponistena %}<span class="blokiran">da — {{ red.ponistena_razlog }}</span>{% else %}ne{% endif %}</td>
+      {% if moze_pisati[sekcija] %}<td class="radnje"><a href="/radni?sekcija={{ sekcija }}&uredi={{ red.id }}">Izmijeni</a><form method="post" action="/radni/{{ sekcija }}/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form></td>{% endif %}
+    </tr>
+  {% else %}<tr><td colspan="{{ 9 if moze_pisati[sekcija] else 8 }}">{{ 'Nema JN popratnica.' if sekcija == 'jn_popratnice' else 'Nema otprema.' }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if ukupno_stranica[sekcija] > 1 %}
+<nav class="stranice">
+  {% if stranica > 1 %}<a href="{{ stranice[sekcija][stranica - 1] }}">← prethodna</a>{% endif %}
+  <span>stranica {{ stranica }} / {{ ukupno_stranica[sekcija] }}</span>
+  {% if stranica < ukupno_stranica[sekcija] %}<a href="{{ stranice[sekcija][stranica + 1] }}">sljedeća →</a>{% endif %}
+</nav>
+{% endif %}

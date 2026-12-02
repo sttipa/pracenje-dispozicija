@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radni modul — Dispozicije</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
+    h1, h2, h3, h4 { margin-bottom: .5rem; }
+    header .korisnik { float: right; text-align: right; font-size: .9rem; }
+    header form.uvoz { margin-top: .75rem; }
+    .tabovi { display: flex; flex-wrap: wrap; gap: .4rem; border-bottom: 2px solid #ccd3dc; margin: 1rem 0; }
+    .filter { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin: .75rem 0; padding: .6rem; border: 1px solid #ccd3dc; border-radius: .4rem; background: #fafbfc; }
+    .filter label { display: block; font-size: .8rem; margin-bottom: .2rem; }
+    .filter input, .filter select { padding: .35rem; }
+    .filter button[type="submit"] { padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff; background: #1d5fa8; border: 0; border-radius: .35rem; cursor: pointer; box-shadow: 0 1px 2px #b9c7d8; }
+    .filter button[type="submit"]:hover { background: #164a86; }
+    .filter button[type="submit"]:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+    .korisnik button[type="submit"] { padding: .55rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff; background: #6fae86; border: 0; border-radius: .35rem; cursor: pointer; box-shadow: 0 1px 2px #c3d9c8; }
+    .korisnik button[type="submit"]:hover { background: #5c9673; }
+    .korisnik button[type="submit"]:focus-visible { outline: 3px solid #a8d8b9; outline-offset: 2px; }
+    .tab { padding: .6rem 1rem; border: 1px solid #ccd3dc; border-bottom: 0; border-radius: .4rem .4rem 0 0; background: #f4f6f8; cursor: pointer; }
+    .tab.aktivan { background: #fff; font-weight: 700; border-color: #55606f; }
+    .panel { display: none; border: 1px solid #ccd3dc; border-top: 0; border-radius: 0 0 .5rem .5rem; padding: 1rem; background: #fff; }
+    .panel.aktivan { display: block; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: .5rem; font-size: .9rem; }
+    th, td { border: 1px solid #ccd3dc; padding: .35rem .5rem; text-align: left; }
+    th a { color: inherit; text-decoration: none; }
+    th a:hover { text-decoration: underline; }
+    .radnje { white-space: nowrap; }
+    .radnje a { margin-right: .5rem; }
+    .gumb { display: inline-block; padding: .45rem .8rem; border: 1px solid #55606f; border-radius: .35rem; text-decoration: none; color: #1c2430; margin-bottom: .75rem; }
+    .obrazak { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .9rem; margin: .75rem 0; background: #fafbfc; }
+    .polje { margin-bottom: .5rem; }
+    .polje-greska input, .polje-greska select { border: 2px solid #b3261e; background: #fff5f5; }
+    .polje-greska label { color: #b3261e; }
+    .upozorenje-narancasto { background: #ffd8a8 !important; color: #7a3d00; font-weight: 600; }
+    .polje label { display: block; font-size: .85rem; margin-bottom: .2rem; }
+    .polje small { display: block; color: #55606f; font-size: .78rem; margin-top: .2rem; }
+    .polje input[type="text"], .polje input[type="password"], .polje input[type="number"],
+    .polje input[type="date"], .polje select { width: 100%; padding: .35rem; box-sizing: border-box; }
+    .poruka, .greska, .upozorenje-poruka { padding: .75rem 1rem; border-radius: .4rem; margin-bottom: 1rem; }
+    .poruka { background: #e5f5e8; }
+    .greska { background: #fde8e8; }
+    .upozorenje-poruka { background: #fff4ce; color: #6b4e00; }
+    .upozorenje { margin: .4rem 0; padding: .5rem .6rem; border-radius: .35rem; background: #fde8e8; color: #8a1c1c; font-weight: 600; }
+    .opasno { background: #fff1f1; color: #8a1c1c; }
+    .blokiran { color: #8a1c1c; font-weight: 600; }
+    .blokiran-redak { background: #ffe3e3; }
+    .blokiran-redak td { color: #6b1414; }
+    .jn-neplaceno-redak { background: #ffc9c9; }
+    .jn-neplaceno-redak td { color: #6b1414; font-weight: 600; }
+    .badge-blokiran { display: inline-block; margin-left: .4rem; padding: .1rem .35rem; border-radius: .25rem; background: #c62828; color: #fff; font-size: .72rem; font-weight: 700; }
+    .badge-rok { display: inline-block; margin-left: .4rem; padding: .1rem .35rem; border-radius: .25rem; background: #8a1c1c; color: #fff; font-size: .72rem; font-weight: 700; }
+    .izjave { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .75rem; margin: .75rem 0; background: #fff8e1; }
+    .izjava-pozitivna { color: #15652f; font-weight: 600; }
+    .izjava-negativna { color: #8a1c1c; font-weight: 600; }
+    .dokument-raspored { display: grid; grid-template-columns: minmax(320px, 42%) 1fr; gap: 1rem; align-items: start; }
+    .dokument-kupci table { margin-bottom: 0; }
+    .dokument-kupci tr.odabran { background: #e8f2ff; }
+    .dokument-kupci td a { font-weight: 600; text-decoration: none; }
+    .dokument-kupci td a:hover { text-decoration: underline; }
+    .dokument-detalji { border: 1px solid #ccd3dc; border-radius: .4rem; padding: .9rem; background: #fafbfc; min-height: 12rem; }
+    .dokument-grupa { border: 1px solid #d7dee8; border-radius: .4rem; padding: .7rem; margin: .75rem 0; background: #fff; }
+    .dokument-kartice { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; margin-top: .6rem; }
+    .dokument-kartica { border: 1px solid #d7dee8; border-radius: .4rem; padding: .6rem; background: #f7f9fc; }
+    .dokument-kartica a { font-weight: 600; word-break: break-word; }
+    .dokument-kartica small { display: block; color: #55606f; margin: .3rem 0; }
+    .dokument-kartica form { margin-top: .4rem; }
+    .dokument-upload { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; }
+    .dokument-upload input[type="file"] { max-width: 210px; }
+    .dokument-prazno { color: #8a94a2; }
+    .brojac { color: #55606f; font-size: .85rem; }
+    .stranice { display: flex; gap: 1rem; align-items: center; font-size: .9rem; }
+  </style>
+</head>
+<body>
+{% macro prikazi_obrazac(obrazac) %}
+  <form id="{{ obrazac.id }}" method="post" action="{{ obrazac.akcija }}" class="obrazak">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <h4>{{ 'Izmjena zapisa #' ~ obrazac.zapis_id if obrazac.zapis_id else 'Novi zapis' }}</h4>
+    {% for polje in obrazac.polja %}
+      {% if not (obrazac.kljuc == 'javno_nadmetanje' and uloga == 'sumarija' and not moze_pisati.javno_nadmetanje and polje.ime != 'napomena') %}
+      {% set input_id = obrazac.id ~ '-' ~ polje.ime %}
+      <div class="polje {% if polje.greska %}polje-greska{% endif %}">
+        <label for="{{ input_id }}">{{ polje.natpis }}</label>
+        {% if polje.tip == 'checkbox' %}
+          <input type="checkbox" id="{{ input_id }}" name="{{ polje.ime }}" value="1" {% if polje.checked %}checked{% endif %}>
+                {% elif polje.tip == 'kupac' %}
+          <input type="text" id="{{ input_id }}" name="{{ polje.ime }}" list="{{ input_id }}-popis" value="{{ polje.vrijednost }}" autocomplete="off" placeholder="Odaberi postoje?eg ili upi?i novog kupca" {% if polje.obavezan %}required{% endif %}>
+          <datalist id="{{ input_id }}-popis">
+            {% for opcija in polje.opcije %}<option value="{{ opcija.label }}"></option>{% endfor %}
+          </datalist>
+          <small>Postoje?i kupci se filtriraju dok upisuje?; novi naziv se sprema kao novi kupac.</small>
+        {% elif polje.tip == 'dispozicija' %}
+          <input type="hidden" id="{{ input_id }}" name="{{ polje.ime }}" value="{{ polje.vrijednost }}">
+          <input type="text" id="{{ input_id }}-prikaz" list="{{ input_id }}-popis" value="{{ polje.prikaz }}" autocomplete="off" placeholder="Upi?i za pretragu..." {% if polje.obavezan %}required{% endif %}>
+          <datalist id="{{ input_id }}-popis">
+            {% for opcija in polje.opcije %}<option data-id="{{ opcija.value }}" value="{{ opcija.label }}"></option>{% endfor %}
+          </datalist>
+          <small>Upi?i dio broja/kupca za filtriranje, pa odaberi dispoziciju.</small>
+{% elif polje.tip == 'select' %}
+          <select id="{{ input_id }}" name="{{ polje.ime }}" {% if polje.obavezan %}required{% endif %}>
+            {% if not polje.obavezan %}<option value="">— nije odabrano —</option>{% endif %}
+            {% for opcija in polje.opcije %}
+                            <option value="{{ opcija.value }}" {% if opcija.kupac_id is defined %}data-kupac-id="{{ opcija.kupac_id }}"{% endif %} {% if opcija.kupac_naziv is defined %}data-kupac-naziv="{{ opcija.kupac_naziv }}"{% endif %} {% if opcija.sumarija_id is defined %}data-sumarija-id="{{ opcija.sumarija_id }}"{% endif %}
+ {% if opcija.godina is defined %}data-godina="{{ opcija.godina }}"{% endif %} {% if opcija.vrsta_id is defined %}data-vrsta-id="{{ opcija.vrsta_id }}"{% endif %} {% if opcija.klasa_id is defined %}data-klasa-id="{{ opcija.klasa_id }}"{% endif %} {% if opcija.tip is defined %}data-tip="{{ opcija.tip }}"{% endif %} {% if opcija.blokiran is defined %}data-blokiran="{{ '1' if opcija.blokiran else '0' }}"{% endif %} {% if opcija.placeno is defined %}data-placeno="{{ opcija.placeno }}"{% endif %} {% if opcija.datum_otvaranja is defined %}data-datum-otvaranja="{{ opcija.datum_otvaranja }}"{% endif %} {% if opcija.prekoraceno is defined %}data-prekoraceno="{{ '1' if opcija.prekoraceno else '0' }}"{% endif %} {% if opcija.selected %}selected{% endif %}>{{ opcija.label }}</option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <input type="{{ polje.tip }}" id="{{ input_id }}" name="{{ polje.ime }}" value="{{ polje.vrijednost }}" {% if polje.obavezan %}required{% endif %} {% if polje.tip == 'number' %}step="any" min="0.01"{% endif %}>
+        {% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% if obrazac.kljuc == 'dispozicije' %}<input type="hidden" name="potvrda_ugovora" value="0" class="potvrda-ugovora">{% endif %}
+    <button type="submit">{{ obrazac.gumb }}</button>
+    {% if obrazac.akcija_brisanja %}
+      <button type="submit" form="{{ obrazac.id }}-brisi" class="opasno" formnovalidate>Obriši</button>
+    {% endif %}
+  </form>
+  {% if obrazac.akcija_brisanja %}
+    <form id="{{ obrazac.id }}-brisi" method="post" action="{{ obrazac.akcija_brisanja }}" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"></form>
+  {% endif %}
+{% endmacro %}
+
+{% macro paginacija(kljuc) %}
+  {% if ukupno_stranica[kljuc] > 1 %}
+    <nav class="stranice">
+      {% if stranica > 1 %}<a href="{{ stranice[kljuc][stranica - 1] }}">← prethodna</a>{% endif %}
+      <span>stranica {{ stranica }} / {{ ukupno_stranica[kljuc] }}</span>
+      {% if stranica < ukupno_stranica[kljuc] %}<a href="{{ stranice[kljuc][stranica + 1] }}">sljedeća →</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endmacro %}
+
+{% macro stupac(kljuc, stupac, natpis) %}
+  {% set prefiks = {'ugovori': 'ug', 'dokumenti': 'dok', 'dispozicije': 'dis', 'otpreme': 'otp', 'jn_popratnice': 'jnp', 'blokade': 'blk', 'jn': 'jn', 'javno_nadmetanje': 'jnk'}[kljuc] %}
+  {% if stupac in sort_urls.get(kljuc, {}) %}
+    {% set trenutni = filteri[kljuc][prefiks ~ '_sort'] %}
+    {% set smjer = filteri[kljuc][prefiks ~ '_smjer'] %}
+    {% set strelica = '' if trenutni != stupac else (' ▼' if smjer == 'desc' else ' ▲') %}
+    <a href="{{ sort_urls[kljuc][stupac] }}">{{ natpis }}{{ strelica }}</a>
+  {% else %}{{ natpis }}{% endif %}
+{% endmacro %}
+
+<header>
+  <div class="korisnik">
+    {{ korisnik.ime }} ({{ korisnik.kod }})<br>
+    <form method="post" action="/odjava">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit">Odjavi se</button></form>
+  </div>
+  <h1>Radni modul</h1>
+  {% if uloga == 'sumarija' %}
+    <p>{{ korisnik.sumarija_naziv }} — samo tvoje dispozicije i popratnice.</p>
+  {% else %}
+    <p>{{ 'Matični pregled' if uloga == 'admin' else 'Komercijalni pregled' }}. Tabovi drže svaku cjelinu odvojeno.</p>
+    {% if moze_pisati.ugovori %}
+    <form class="uvoz" method="post" action="/radni/uvoz" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+      <label for="datoteka">Uvoz kupaca i ugovora iz Excela:</label>
+      <input type="file" id="datoteka" name="datoteka" accept=".xlsx,.xlsm" required>
+      <button type="submit">Uvezi</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</header>
+
+{% if poruka %}<div class="poruka">{{ poruka }}</div>{% endif %}
+{% if upozorenje %}<div class="upozorenje-poruka">{{ upozorenje }}</div>{% endif %}
+{% if greska %}<div class="greska">{{ greska }}</div>{% endif %}
+
+<nav class="tabovi">
+  {% for tab in tabovi %}
+    <button type="button" class="tab {% if tab.kljuc == aktivna_sekcija %}aktivan{% endif %}" data-tab="rad-{{ tab.kljuc }}">{{ tab.naziv }}</button>
+  {% endfor %}
+</nav>
+
+{% if uloga != 'sumarija' %}
+<section id="rad-ugovori" class="panel {% if aktivna_sekcija == 'ugovori' %}aktivan{% endif %}">
+  <h2>Ugovori</h2>
+  <form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="sekcija" value="ugovori">
+    <div><label for="ug-pretraga">Pretraga</label><input id="ug-pretraga" type="text" name="ug_pretraga" placeholder="kupac, vrsta, klasa, godina" value="{{ filteri['ugovori']['ug_pretraga'] }}"></div>
+    <div><label for="ug-godina">Godina</label><select id="ug-godina" name="ug_godina"><option value="">Sve godine</option>{% for godina in filter_opcije.godine %}<option value="{{ godina }}" {% if filteri['ugovori']['ug_godina'] == godina %}selected{% endif %}>{{ godina }}</option>{% endfor %}</select></div>
+    <div><label for="ug-tip">Tip</label><select id="ug-tip" name="ug_tip"><option value="">Svi tipovi</option>{% for opcija in filter_opcije.tipovi %}<option value="{{ opcija.value }}" {% if filteri['ugovori']['ug_tip'] == opcija.value %}selected{% endif %}>{{ opcija.label }}</option>{% endfor %}</select></div>
+    <div><label for="ug-vrsta">Vrsta</label><select id="ug-vrsta" name="ug_vrsta_id"><option value="">Sve vrste</option>{% for opcija in filter_opcije.vrste %}<option value="{{ opcija.id }}" {% if filteri['ugovori']['ug_vrsta_id'] == opcija.id %}selected{% endif %}>{{ opcija.kod }}</option>{% endfor %}</select></div>
+    <div><label for="ug-klasa">Klasa</label><select id="ug-klasa" name="ug_klasa_id"><option value="">Sve klase</option>{% for opcija in filter_opcije.klase %}<option value="{{ opcija.id }}" {% if filteri['ugovori']['ug_klasa_id'] == opcija.id %}selected{% endif %}>{{ opcija.kod }}</option>{% endfor %}</select></div>
+    <button type="submit">Filtriraj</button>
+    <a href="/radni?sekcija=ugovori">Očisti</a>
+  </form>
+  <p class="brojac">{{ podaci.ugovori|length }} prikazano / {{ brojevi.ugovori }} ukupno</p>
+  {% if moze_pisati.ugovori %}<a class="gumb" href="/radni?sekcija=ugovori&novo=1">Novi ugovor</a>{% endif %}
+  {% if uloga in ['admin','komercijala','voditelj'] %}<a class="gumb" href="{{ pdf_url_ugovori }}" target="_blank" rel="noopener">Ispis u PDF</a>{% endif %}
+  {% if moze_pisati.ugovori %}<div {% if not (aktivna_sekcija == 'ugovori' and request.query_params.get('novo') == '1') %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.ugovori.novi) }}</div>{% endif %}
+  {% for obrazac in obrasci.ugovori.postojeci %}
+    {{ prikazi_obrazac(obrazac) }}
+    {% set podaci_izjava = izjave.get(obrazac.zapis_id, {'redovi': [], 'ukupno': 0}) %}
+    <div class="izjave">
+      <h4>Izjave za ugovor #{{ obrazac.zapis_id }}</h4>
+      <p>Ukupno izjava: {{ '%.2f'|format(podaci_izjava.ukupno) }} m³</p>
+      <table>
+        <thead><tr><th>Datum</th><th>Iznos (m³)</th><th>Napomena</th><th>Akcija</th></tr></thead>
+        <tbody>
+        {% for izjava in podaci_izjava.redovi %}
+          <tr>
+            <td>{{ izjava.datum }}</td>
+            <td class="{{ 'izjava-pozitivna' if izjava.iznos > 0 else 'izjava-negativna' }}">{{ '+' if izjava.iznos > 0 else '' }}{{ '%.2f'|format(izjava.iznos) }}</td>
+            <td>{{ izjava.napomena or '—' }}</td>
+            <td class="radnje">{% if moze_pisati.ugovori %}<form method="post" action="/radni/ugovori/{{ obrazac.zapis_id }}/izjave/{{ izjava.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovu izjavu?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form>{% else %}—{% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="4">Nema izjava.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% if moze_pisati.ugovori %}
+      <form method="post" action="/radni/ugovori/{{ obrazac.zapis_id }}/izjave/novo" class="obrazak">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+        <div class="polje"><label for="izjava-datum-{{ obrazac.zapis_id }}">Datum izjave</label><input type="date" id="izjava-datum-{{ obrazac.zapis_id }}" name="datum" value="{{ danas }}"></div>
+        <div class="polje"><label for="izjava-iznos-{{ obrazac.zapis_id }}">Iznos izjave (m³; + ili -)</label><input type="number" id="izjava-iznos-{{ obrazac.zapis_id }}" name="iznos" step="any" required></div>
+        <div class="polje"><label for="izjava-napomena-{{ obrazac.zapis_id }}">Napomena</label><input type="text" id="izjava-napomena-{{ obrazac.zapis_id }}" name="napomena"></div>
+        <button type="submit">Dodaj izjavu</button>
+      </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+  <table>
+    <thead><tr>
+      <th>{{ stupac('ugovori', 'id', 'ID') }}</th>
+      <th>{{ stupac('ugovori', 'godina', 'Godina') }}</th>
+      <th>{{ stupac('ugovori', 'kupac', 'Kupac') }}</th>
+      <th>{{ stupac('ugovori', 'vrsta', 'Vrsta') }}</th>
+      <th>{{ stupac('ugovori', 'klasa', 'Klasa') }}</th>
+      <th>{{ stupac('ugovori', 'ugovoreno', 'Ugovoreno (m³)') }}</th>
+      <th>{{ stupac('ugovori', 'ugovor_plus_izjave', 'UGOVOR+IZJAVE') }}</th>
+            <th>{{ stupac('ugovori', 'napisano_dispozicija', 'Napisano dispozicija') }}</th>
+      <th>{{ stupac('ugovori', 'za_napisati_disp', 'Za napisati disp.') }}</th>
+      <th>{{ stupac('ugovori', 'za_otpremiti', 'Za otpremiti') }}</th>
+      {% if moze_pisati.ugovori %}<th>Akcija</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for red in podaci.ugovori %}
+      {% set prag = (red.ugovor_plus_izjave or 0) * 0.1 %}
+      <tr {% if red.kupac_blokiran %}class="blokiran-redak"{% endif %}><td>{{ red.id }}</td><td>{{ red.godina }}</td><td>{{ red.kupac }}{% if red.kupac_blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td><td>{{ red.vrsta }}</td><td>{{ red.klasa }}</td><td>{{ '%.2f'|format(red.kolicina_ugovorena) }}</td><td>{{ '%.2f'|format(red.ugovor_plus_izjave) }}</td><td>{{ '%.2f'|format(red.napisano_dispozicija) }}</td><td {% if red.za_napisati_disp < prag %}class="upozorenje-narancasto"{% endif %}>{{ '%.2f'|format(red.za_napisati_disp) }}</td><td {% if red.za_otpremiti < prag %}class="upozorenje-narancasto"{% endif %}>{{ '%.2f'|format(red.za_otpremiti) }}</td>
+      {% if moze_pisati.ugovori %}<td class="radnje"><a href="/radni?sekcija=ugovori&uredi={{ red.id }}">Izmijeni</a><form method="post" action="/radni/ugovori/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="{{ 11 if moze_pisati.ugovori else 10 }}">Nema ugovora.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {{ paginacija('ugovori') }}
+</section>
+
+<section id="rad-dokumenti" class="panel {% if aktivna_sekcija == 'dokumenti' %}aktivan{% endif %}">
+  <h2>Dokumenti kupaca</h2>
+  <form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="sekcija" value="dokumenti">
+    <div><label for="dok-pretraga">Pretraga kupca</label><input id="dok-pretraga" type="text" name="dok_pretraga" placeholder="naziv ili OIB" value="{{ filteri['dokumenti']['dok_pretraga'] }}"></div>
+    <button type="submit">Filtriraj</button>
+    <a href="/radni?sekcija=dokumenti">Očisti</a>
+  </form>
+  <p class="brojac">{{ podaci.dokumenti|length }} prikazano / {{ brojevi.dokumenti }} ukupno kupaca</p>
+  <div class="dokument-raspored">
+    <div class="dokument-kupci">
+      <table>
+        <thead><tr><th>{{ stupac('dokumenti', 'kupac', 'Kupac') }}</th><th>{{ stupac('dokumenti', 'oib', 'OIB') }}</th><th>{{ stupac('dokumenti', 'ugovori', 'Ugovora') }}</th><th>{{ stupac('dokumenti', 'pdf', 'PDF') }}</th></tr></thead>
+        <tbody>
+        {% for kupac in podaci.dokumenti %}
+          <tr class="{% if dokumenti_kupac and kupac.id == dokumenti_kupac.id %}odabran{% endif %}">
+            <td><a href="/radni?sekcija=dokumenti&amp;dok_pretraga={{ filteri['dokumenti']['dok_pretraga']|urlencode }}&amp;dok_kupac_id={{ kupac.id }}">{{ kupac.naziv }}</a>{% if kupac.blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td>
+            <td>{{ kupac.oib or '—' }}</td>
+            <td>{{ kupac.broj_ugovora }}</td>
+            <td>{{ kupac.broj_dokumenata }}</td>
+          </tr>
+        {% else %}<tr><td colspan="4">Nema kupaca.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {{ paginacija('dokumenti') }}
+    </div>
+    <div class="dokument-detalji">
+      {% if dokumenti_kupac %}
+        {% set brojac_pdf = namespace(value=0) %}
+        {% for ugovor in dokumenti_ugovori %}{% set brojac_pdf.value = brojac_pdf.value + dokumenti.get(ugovor.id, [])|length %}{% endfor %}
+        <h3>{{ dokumenti_kupac.naziv }}</h3>
+        <p class="brojac">OIB {{ dokumenti_kupac.oib or '—' }} · {{ dokumenti_ugovori|length }} ugovora · {{ brojac_pdf.value }} PDF-ova</p>
+        {% for ugovor in dokumenti_ugovori %}
+          {% set popis_dokumenata = dokumenti.get(ugovor.id, []) %}
+          <div class="dokument-grupa">
+            <h4>Ugovor #{{ ugovor.id }} · {{ ugovor.godina }} · {{ ugovor.vrsta }}/{{ ugovor.klasa }} · {{ ugovor.tip }}</h4>
+            {% if popis_dokumenata %}
+              <div class="dokument-kartice">
+              {% for dokument in popis_dokumenata %}
+                <div class="dokument-kartica">
+                  <a href="/radni/dokumenti/{{ dokument.id }}" target="_blank" rel="noopener">{{ dokument.naziv }}</a>
+                  <small>{{ (dokument.velicina / 1024)|round|int }} KB · {{ dokument.upload_at[:10] }}{% if dokument.korisnik_ime %} · {{ dokument.korisnik_ime }}{% endif %}</small>
+                  {% if moze_pisati.ugovori %}<form method="post" action="/radni/dokumenti/{{ dokument.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj PDF dokument?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form>{% endif %}
+                </div>
+              {% endfor %}
+              </div>
+            {% else %}<p class="dokument-prazno">Još nema PDF-ova za ovaj ugovor.</p>{% endif %}
+            {% if moze_pisati.ugovori %}
+            <form class="dokument-upload" method="post" action="/radni/ugovori/{{ ugovor.id }}/dokumenti" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+              <input type="file" name="datoteka" accept="application/pdf,.pdf" required aria-label="PDF dokument za ugovor {{ ugovor.id }}">
+              <button type="submit">Dodaj PDF</button>
+            </form>
+            {% endif %}
+          </div>
+        {% else %}<p class="dokument-prazno">Odabrani kupac nema ugovora.</p>{% endfor %}
+      {% else %}<p class="dokument-prazno">Nema kupaca za prikaz.</p>{% endif %}
+    </div>
+  </div>
+</section>
+
+<section id="rad-jn" class="panel {% if aktivna_sekcija == 'jn' %}aktivan{% endif %}">
+  <h2>JN_STANJE — javna nabava</h2>
+  <p class="brojac">Crvena ispuna označava neplaćeno javno nadmetanje starije od 15 dana.</p>
+  <form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="sekcija" value="jn">
+    <div><label for="jn-pretraga">Pretraga</label><input id="jn-pretraga" type="text" name="jn_pretraga" placeholder="broj JN, kupac, šumarija" value="{{ filteri['jn']['jn_pretraga'] }}"></div>
+    <div><label for="jn-sumarija">Šumarija</label><select id="jn-sumarija" name="jn_sumarija_id"><option value="">Sve šumarije</option>{% for opcija in filter_opcije.sumarije %}<option value="{{ opcija.id }}" {% if filteri['jn']['jn_sumarija_id'] == opcija.id %}selected{% endif %}>{{ opcija.kod }} — {{ opcija.naziv }}</option>{% endfor %}</select></div>
+    <div><label for="jn-placeno">Plaćeno</label><select id="jn-placeno" name="jn_placeno"><option value="">Sve</option>{% for opcija in filter_opcije.placena %}<option value="{{ opcija.value }}" {% if filteri['jn']['jn_placeno'] == opcija.value %}selected{% endif %}>{{ opcija.label }}</option>{% endfor %}</select></div>
+    <button type="submit">Filtriraj</button>
+    <a href="/radni?sekcija=jn">Očisti</a>
+  </form>
+  <p class="brojac">{{ podaci.jn|length }} prikazano / {{ brojevi.jn }} ukupno JN</p>
+  {% if moze_pisati.jn %}<a class="gumb" href="/radni?sekcija=jn&novo=1">Novi JN</a>{% endif %}
+  {% if moze_pisati.jn %}<div {% if not (aktivna_sekcija == 'jn' and request.query_params.get('novo') == '1') %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.jn.novi) }}</div>{% endif %}
+  {% for obrazac in obrasci.jn.postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}
+  <table>
+    <thead><tr>
+      <th>{{ stupac('jn', 'kupac', 'Kupac') }}</th>
+      <th>{{ stupac('jn', 'broj', 'Broj JN') }}</th>
+      <th>{{ stupac('jn', 'datum', 'Datum otvaranja') }}</th>
+      <th>{{ stupac('jn', 'placeno', 'Plaćeno') }}</th>
+      <th>{{ stupac('jn', 'sumarija', 'Šumarija') }}</th>
+      <th>{{ stupac('jn', 'broj_disp', 'Broj disp.') }}</th>
+      <th>{{ stupac('jn', 'kolicina', 'Količina s JN (m³)') }}</th>
+      <th>{{ stupac('jn', 'otprema', 'Ukupna otprema (m³)') }}</th>
+      <th>{{ stupac('jn', 'preostalo', 'Preostalo (m³)') }}</th>
+      {% if moze_pisati.jn %}<th>Akcija</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for red in podaci.jn %}
+      <tr class="{% if red.prekoraceno %}jn-neplaceno-redak{% elif red.kupac_blokiran %}blokiran-redak{% endif %}">
+        <td>{{ red.kupac }}{% if red.kupac_blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td>
+        <td>{{ red.broj }}</td>
+        <td>{{ red.datum_otvaranja }}</td>
+        <td>{{ red.placeno }}{% if red.prekoraceno %}<span class="badge-rok">ROK ISTEKAO</span>{% endif %}</td>
+        <td>{{ red.sumarija_kod }} — {{ red.sumarija }}</td>
+        <td>{{ red.broj_disp or '—' }}</td>
+        <td>{{ '%.2f'|format(red.kolicina_s_jn) }}</td>
+        <td>{{ '%.2f'|format(red.ukupna_otprema) }}</td>
+        <td>{{ '%.2f'|format(red.preostala_kolicina) }}</td>
+        {% if moze_pisati.jn %}<td class="radnje"><a href="/radni?sekcija=jn&uredi={{ red.id }}">Izmijeni</a><form method="post" action="/radni/jn/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj JN?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form></td>{% endif %}
+      </tr>
+    {% else %}<tr><td colspan="{{ 10 if moze_pisati.jn else 9 }}">Nema JN zapisa.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {{ paginacija('jn') }}
+</section>
+{% endif %}
+
+<section id="rad-dispozicije" class="panel {% if aktivna_sekcija == 'dispozicije' %}aktivan{% endif %}">
+  <h2>{{ 'Moje dispozicije' if uloga == 'sumarija' else 'Dispozicije' }}</h2>
+  <a class="gumb" href="{{ pdf_url }}" target="_blank" rel="noopener">Ispis u PDF</a>
+  <form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="sekcija" value="dispozicije">
+    <div><label for="dis-pretraga">Pretraga</label><input id="dis-pretraga" type="text" name="dis_pretraga" placeholder="broj, kupac, šumarija" value="{{ filteri['dispozicije']['dis_pretraga'] }}"></div>
+    <div><label for="dis-status">Status</label><select id="dis-status" name="dis_status"><option value="">Svi statusi</option>{% for opcija in filter_opcije.statusi %}<option value="{{ opcija.value }}" {% if filteri['dispozicije']['dis_status'] == opcija.value %}selected{% endif %}>{{ opcija.label }}</option>{% endfor %}</select></div>
+    <div><label for="dis-min-kolicina">Preostalo veće od (m³)</label><input id="dis-min-kolicina" type="number" name="dis_min_kolicina" step="any" min="0" placeholder="npr. 1,5" value="{{ filteri['dispozicije']['dis_min_kolicina'] if filteri['dispozicije']['dis_min_kolicina'] is not none else '' }}"></div>
+    {% if uloga != 'sumarija' %}<div><label for="dis-sumarija">Šumarija</label><select id="dis-sumarija" name="dis_sumarija_id"><option value="">Sve šumarije</option>{% for opcija in filter_opcije.sumarije %}<option value="{{ opcija.id }}" {% if filteri['dispozicije']['dis_sumarija_id'] == opcija.id %}selected{% endif %}>{{ opcija.kod }} — {{ opcija.naziv }}</option>{% endfor %}</select></div>{% endif %}
+    <button type="submit">Filtriraj</button>
+    <a href="/radni?sekcija=dispozicije">Očisti</a>
+  </form>
+  <p class="brojac">{{ podaci.dispozicije|length }} prikazano / {{ brojevi.dispozicije }} ukupno</p>
+  {% if moze_pisati.dispozicije %}<a class="gumb" href="/radni?sekcija=dispozicije&novo=1">Nova dispozicija</a>{% endif %}
+  {% if moze_pisati.dispozicije %}<div {% if not (aktivna_sekcija == 'dispozicije' and request.query_params.get('novo') == '1') %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.dispozicije.novi) }}</div>{% endif %}
+  {% for obrazac in obrasci.dispozicije.postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}
+  <table>
+    <thead><tr>
+      <th>{{ stupac('dispozicije', 'broj', 'Broj') }}</th>
+      <th>{{ stupac('dispozicije', 'datum', 'Datum') }}</th>
+      <th>{{ stupac('dispozicije', 'sumarija', 'Šumarija') }}</th>
+      <th>{{ stupac('dispozicije', 'kupac', 'Kupac') }}</th>
+      <th>{{ stupac('dispozicije', 'vrsta', 'Vrsta/klasa') }}</th>
+      <th>{{ stupac('dispozicije', 'kolicina', 'Količina') }}</th>
+      <th>{{ stupac('dispozicije', 'preostalo', 'Preostalo') }}</th>
+      <th>{{ stupac('dispozicije', 'status', 'Status') }}</th>
+      {% if moze_pisati.dispozicije %}<th>Akcija</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for red in podaci.dispozicije %}
+      <tr {% if red.kupac_blokiran %}class="blokiran-redak"{% endif %}><td>{{ red.broj }}</td><td>{{ red.datum_izdavanja }}</td><td>{{ red.sumarija }}</td><td>{{ red.kupac }}{% if red.kupac_blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td><td>{{ red.vrsta }}-{{ red.klasa }}-{{ red.tip }}</td><td>{{ '%.2f'|format(red.kolicina) }}</td><td>{{ '%.2f'|format(red.preostalo) }}</td><td>{{ red.status }}</td>
+      {% if moze_pisati.dispozicije %}<td class="radnje"><a href="/radni?sekcija=dispozicije&uredi={{ red.id }}">Izmijeni</a><form method="post" action="/radni/dispozicije/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obriši</button></form></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="{{ 9 if moze_pisati.dispozicije else 8 }}">Nema dispozicija.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {{ paginacija('dispozicije') }}
+</section>
+
+<section id="rad-javno_nadmetanje" class="panel {% if aktivna_sekcija == 'javno_nadmetanje' %}aktivan{% endif %}">
+  <h2>JN_dispozicije — dispozicije javnog nadmetanja</h2>
+  <p class="brojac">Dispozicije pišu VOD, KOM i ADM. Šumarije vide samo svoje JN dispozicije i u njih upisuju otpremu. Mora se zatvoriti na 0 m³.</p>
+  <a class="gumb" href="{{ pdf_url_jn }}" target="_blank" rel="noopener" aria-label="Ispis JN_dispozicija u PDF">Ispis u PDF</a>
+  <form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="sekcija" value="javno_nadmetanje">
+    <div><label for="jnk-pretraga">Pretraga</label><input id="jnk-pretraga" type="text" name="jnk_pretraga" placeholder="JN, broj dispozicije, kupac" value="{{ filteri['javno_nadmetanje']['jnk_pretraga'] }}"></div>
+    <div><label for="jnk-status">Status</label><select id="jnk-status" name="jnk_status"><option value="">Svi statusi</option>{% for opcija in filter_opcije.statusi %}<option value="{{ opcija.value }}" {% if filteri['javno_nadmetanje']['jnk_status'] == opcija.value %}selected{% endif %}>{{ opcija.label }}</option>{% endfor %}</select></div>
+    {% if uloga != 'sumarija' %}<div><label for="jnk-sumarija">Šumarija</label><select id="jnk-sumarija" name="jnk_sumarija_id"><option value="">Sve šumarije</option>{% for opcija in filter_opcije.sumarije %}<option value="{{ opcija.id }}" {% if filteri['javno_nadmetanje']['jnk_sumarija_id'] == opcija.id %}selected{% endif %}>{{ opcija.kod }} — {{ opcija.naziv }}</option>{% endfor %}</select></div>{% endif %}
+    <button type="submit">Filtriraj</button>
+    <a href="/radni?sekcija=javno_nadmetanje">Očisti</a>
+  </form>
+  <p class="brojac">{{ podaci.javno_nadmetanje|length }} prikazano / {{ brojevi.javno_nadmetanje }} ukupno</p>
+  {% if moze_pisati.javno_nadmetanje %}<a class="gumb" href="/radni?sekcija=javno_nadmetanje&novo=1">Nova JN dispozicija</a>{% endif %}
+  {% if moze_pisati.javno_nadmetanje %}<div {% if not (aktivna_sekcija == 'javno_nadmetanje' and request.query_params.get('novo') == '1') %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.javno_nadmetanje.novi) }}</div>{% endif %}
+  {% if moze_pisati.javno_nadmetanje or uloga == 'sumarija' %}{% for obrazac in obrasci.javno_nadmetanje.postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}{% endif %}
+  <table>
+    <thead><tr>
+      <th>{{ stupac('javno_nadmetanje', 'jn', 'JN') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'broj', 'Broj dispozicije') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'kupac', 'Kupac') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'sumarija', 'Šumarija') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'vrsta', 'Vrsta/klasa') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'kolicina', 'Količina (m³)') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'otpremljeno', 'Otpremljeno (m³)') }}</th>
+      <th>{{ stupac('javno_nadmetanje', 'preostalo', 'Preostalo (m³)') }}</th>
+      <th>Napomena</th>
+      <th>{{ stupac('javno_nadmetanje', 'status', 'Status') }}</th>
+      {% if moze_pisati.javno_nadmetanje or uloga == 'sumarija' %}<th>Akcija</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for red in podaci.javno_nadmetanje %}
+      <tr class="{% if red.kupac_blokiran %}blokiran-redak{% endif %}">
+        <td>{{ red.jn_broj }}</td>
+        <td>{{ red.broj }}</td>
+        <td>{{ red.kupac }}{% if red.kupac_blokiran %}<span class="badge-blokiran">BLOKIRAN</span>{% endif %}</td>
+        <td>{{ red.sumarija_kod }} — {{ red.sumarija }}</td>
+        <td>{{ red.vrsta }}-{{ red.klasa }}-{{ red.tip }}</td>
+        <td>{{ '%.2f'|format(red.kolicina) }}</td>
+        <td>{{ '%.2f'|format(red.otpremljeno) }}</td>
+        <td>{{ '%.2f'|format(red.preostalo) }}</td>
+        <td>{{ red.napomena or '-' }}</td>
+        <td>{{ red.status }}</td>
+        {% if moze_pisati.javno_nadmetanje or uloga == 'sumarija' %}<td class="radnje"><a href="/radni?sekcija=javno_nadmetanje&uredi={{ red.id }}">{% if uloga == 'sumarija' and not moze_pisati.javno_nadmetanje %}Napomena{% else %}Izmijeni{% endif %}</a>{% if moze_pisati.javno_nadmetanje %}<form method="post" action="/radni/javno_nadmetanje/{{ red.id }}/obrisi" onsubmit="return confirm('Stvarno obrisati ovu JN dispoziciju?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Obri?i</button></form>{% endif %}</td>{% endif %}
+      </tr>
+    {% else %}<tr><td colspan="{{ 11 if (moze_pisati.javno_nadmetanje or uloga == 'sumarija') else 10 }}">Nema JN dispozicija.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {{ paginacija('javno_nadmetanje') }}
+</section>
+
+<section id="rad-jn_popratnice" class="panel {% if aktivna_sekcija == 'jn_popratnice' %}aktivan{% endif %}">
+  <h2>JN_popratnice — otpreme javnog nadmetanja</h2>
+  {% if moze_pisati.jn_popratnice %}<a class="gumb" href="/radni?sekcija=jn_popratnice&novo=1">Nova JN popratnica</a>{% endif %}
+  {% if moze_pisati.jn_popratnice %}<div {% if not ((aktivna_sekcija == 'jn_popratnice' and request.query_params.get('novo') == '1') or (podaci_greske and podaci_greske.kljuc == 'jn_popratnice' and not podaci_greske.zapis_id)) %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.jn_popratnice.novi) }}</div>{% endif %}
+  {% for obrazac in obrasci.jn_popratnice.postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}
+  {% set sekcija = 'jn_popratnice' %}{% include "radni_otpreme_tablica.html" %}
+</section>
+
+<section id="rad-otpreme" class="panel {% if aktivna_sekcija == 'otpreme' %}aktivan{% endif %}">
+  <h2>Popratnice</h2>
+  {% if moze_pisati.otpreme %}<a class="gumb" href="/radni?sekcija=otpreme&novo=1">Nova popratnica</a>{% endif %}
+  {% if moze_pisati.otpreme %}<div {% if not ((aktivna_sekcija == 'otpreme' and request.query_params.get('novo') == '1') or (podaci_greske and podaci_greske.kljuc == 'otpreme' and not podaci_greske.zapis_id)) %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.otpreme.novi) }}</div>{% endif %}
+  {% for obrazac in obrasci.otpreme.postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}
+  {% set sekcija = 'otpreme' %}{% include "radni_otpreme_tablica.html" %}
+</section>
+
+{% if uloga != 'sumarija' %}
+<section id="rad-blokade" class="panel {% if aktivna_sekcija == 'blokade' %}aktivan{% endif %}">
+  <h2>STOP potvrde</h2>
+  <form class="filter" method="get" action="/radni">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+    <input type="hidden" name="sekcija" value="blokade">
+    <div><label for="blk-pretraga">Pretraga</label><input id="blk-pretraga" type="text" name="blk_pretraga" placeholder="kupac, OIB, razlog" value="{{ filteri['blokade']['blk_pretraga'] }}"></div>
+    <button type="submit">Filtriraj</button>
+    <a href="/radni?sekcija=blokade">Očisti</a>
+  </form>
+  <p class="brojac">Blokiranih kupaca: {{ brojevi.blokade }}</p>
+  {% if moze_pisati.blokade %}<a class="gumb" href="/radni?sekcija=blokade&novo=1">Nova STOP potvrda</a>{% endif %}
+  {% if moze_pisati.blokade %}<div {% if not (aktivna_sekcija == 'blokade' and request.query_params.get('novo') == '1') %}hidden{% endif %}>{{ prikazi_obrazac(obrasci.blokade.novi) }}</div>{% endif %}
+  <table>
+    <thead><tr>
+      <th>{{ stupac('blokade', 'kupac', 'Kupac') }}</th>
+      <th>{{ stupac('blokade', 'oib', 'OIB') }}</th>
+      <th>{{ stupac('blokade', 'razlog', 'Razlog') }}</th>
+      <th>{{ stupac('blokade', 'od', 'Od') }}</th>
+      <th>{{ stupac('blokade', 'do', 'Do') }}</th>
+      <th>Akcija</th>
+    </tr></thead>
+    <tbody>
+    {% for red in podaci.blokade %}
+      <tr><td>{{ red.naziv }}</td><td>{{ red.oib or '—' }}</td><td>{{ red.blokada_razlog or '—' }}</td><td>{{ red.blokada_od or '—' }}</td><td>{{ red.blokada_do or '—' }}</td>
+      <td class="radnje">{% if moze_pisati.blokade %}<form method="post" action="/radni/blokade/{{ red.kupac_id }}/odblokiraj">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit" class="opasno">Odblokiraj</button></form>{% else %}—{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6">Nema blokiranih kupaca.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<script>
+function otvoriTab(id) {
+  document.querySelectorAll('.panel').forEach(function (panel) {
+    panel.classList.toggle('aktivan', panel.id === id);
+  });
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.classList.toggle('aktivan', tab.dataset.tab === id);
+  });
+  history.replaceState(null, '', '#' + id);
+}
+document.querySelectorAll('.tab').forEach(function (tab) {
+  tab.addEventListener('click', function () { otvoriTab(tab.dataset.tab); });
+});
+document.querySelectorAll('.filter input[type="text"]').forEach(function (polje) {
+  let tajmer = null;
+  polje.addEventListener('input', function () {
+    if (tajmer !== null) clearTimeout(tajmer);
+    if (polje.value.trim().length < 3) return;
+    tajmer = setTimeout(function () {
+      const forma = polje.form;
+      if (!forma) return;
+      if (typeof forma.requestSubmit === 'function') forma.requestSubmit(); else forma.submit();
+    }, 250);
+  });
+});
+const hash = location.hash.slice(1);
+otvoriTab(hash.startsWith('rad-') ? hash : 'rad-{{ aktivna_sekcija }}');
+
+document.querySelectorAll('form[id^="obrazak-dispozicije-"]').forEach(function (forma) {
+  const kupac = forma.querySelector('select[name="kupac_id"]');
+  if (!kupac) return;
+  let upozorenje = forma.querySelector('.upozorenje-blokada');
+  if (!upozorenje) {
+    upozorenje = document.createElement('div');
+    upozorenje.className = 'upozorenje upozorenje-blokada';
+    upozorenje.textContent = 'Kupac je blokiran — ne može dobiti novu dispoziciju.';
+    kupac.insertAdjacentElement('afterend', upozorenje);
+  }
+  function provjeriBlokadu() {
+    const opcija = kupac.options[kupac.selectedIndex];
+    upozorenje.hidden = !opcija || opcija.getAttribute('data-blokiran') !== '1';
+  }
+  kupac.addEventListener('change', provjeriBlokadu);
+  provjeriBlokadu();
+
+  const ugovor = forma.querySelector('select[name="ugovor_id"]');
+  const potvrda = forma.querySelector('.potvrda-ugovora');
+  if (!ugovor || !potvrda) return;
+  function resetPotvrdu() { potvrda.value = '0'; }
+  const opcijeUgovora = Array.from(ugovor.options);
+  function filtrirajUgovore() {
+    const odabraniKupac = kupac.value;
+    opcijeUgovora.forEach(function (opcija) {
+      const kupacId = opcija.getAttribute('data-kupac-id');
+      const sakrij = Boolean(kupacId) && kupacId !== odabraniKupac;
+      opcija.hidden = sakrij;
+      opcija.disabled = sakrij;
+    });
+    const odabrana = ugovor.options[ugovor.selectedIndex];
+    if (odabrana && (odabrana.hidden || odabrana.disabled)) ugovor.value = '';
+  }
+  kupac.addEventListener('change', filtrirajUgovore);
+  filtrirajUgovore();
+  const polja = [
+    { ime: 'godina', podatak: 'godina', natpis: 'godina' },
+    { ime: 'vrsta_id', podatak: 'vrsta-id', natpis: 'vrsta' },
+    { ime: 'klasa_id', podatak: 'klasa-id', natpis: 'klasa' },
+    { ime: 'tip', podatak: 'tip', natpis: 'tip' },
+  ];
+  function neuskladenosti() {
+    const opcija = ugovor.options[ugovor.selectedIndex];
+    if (!opcija || !opcija.value) return [];
+    return polja.filter(function (polje) {
+      const cilj = forma.elements.namedItem(polje.ime);
+      const vrijednost = opcija.getAttribute('data-' + polje.podatak);
+      return cilj && vrijednost !== null && cilj.value !== vrijednost;
+    }).map(function (polje) { return polje.natpis; });
+  }
+  [ugovor, kupac].concat(polja.map(function (polje) {
+    return forma.elements.namedItem(polje.ime);
+  })).filter(Boolean).forEach(function (element) {
+    element.addEventListener('change', resetPotvrdu);
+    element.addEventListener('input', resetPotvrdu);
+  });
+  forma.addEventListener('submit', function (dogadaj) {
+    if (potvrda.value === '1') return;
+    const razlike = neuskladenosti();
+    if (!razlike.length) return;
+    const poruka = 'Odabrani ugovor ne odgovara: ' + razlike.join(', ') +
+      '.\n\nŽeliš li ipak izdati dispoziciju?';
+    if (!window.confirm(poruka)) {
+      dogadaj.preventDefault();
+      return;
+    }
+    potvrda.value = '1';
+  });
+});
+
+document.querySelectorAll('input[type="hidden"][name="dispozicija_id"]').forEach((hidden) => {
+  const prikaz = document.getElementById(hidden.id + '-prikaz');
+  const lista = document.getElementById(hidden.id + '-popis');
+  if (!prikaz || !lista) return;
+  const sync = () => {
+    const val = prikaz.value.trim();
+    const opt = Array.from(lista.options).find(o => o.value === val);
+    hidden.value = opt ? (opt.dataset.id || '') : '';
+    prikaz.setCustomValidity(val && !opt ? 'Odaberi vrijednost iz popisa.' : '');
+  };
+  prikaz.addEventListener('input', sync);
+  prikaz.addEventListener('change', sync);
+  sync();
+});
+
+document.querySelectorAll('form[id^="obrazak-javno_nadmetanje-"]').forEach(function (forma) {
+  const jn = forma.querySelector('select[name="jn_id"]');
+  const kupac = forma.querySelector('input[name="kupac_id"][list]');
+  const sumarija = forma.querySelector('select[name="sumarija_id"]');
+  if (!jn) return;
+  let upozorenje = forma.querySelector('.upozorenje-jn-rok');
+  if (!upozorenje) {
+    upozorenje = document.createElement('div');
+    upozorenje.className = 'upozorenje upozorenje-jn-rok';
+    jn.insertAdjacentElement('afterend', upozorenje);
+  }
+  function primijeniJn() {
+    const opcija = jn.options[jn.selectedIndex];
+    const prekoraceno = Boolean(opcija && opcija.getAttribute('data-prekoraceno') === '1');
+    upozorenje.hidden = !prekoraceno;
+    upozorenje.textContent = 'Rok od 15 dana je istekao i JN nije plaćen — nova dispozicija nije dozvoljena.';
+    forma.querySelectorAll('button[type="submit"]').forEach(function (gumb) {
+      gumb.disabled = prekoraceno;
+    });
+    if (!opcija) return;
+    const kupacNaziv = opcija.getAttribute('data-kupac-naziv');
+    const kupacId = opcija.getAttribute('data-kupac-id');
+    if (kupac && kupacNaziv) kupac.value = kupacNaziv;
+    else if (kupac && kupacId) kupac.value = kupacId;
+    const sumarijaId = opcija.getAttribute('data-sumarija-id');
+    if (sumarija && sumarijaId) sumarija.value = sumarijaId;
+  }
+  jn.addEventListener('change', primijeniJn);
+  primijeniJn();
+});
+  if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
+  window.scrollTo(0, 0);
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+POKRETANJE APLIKACIJE PRAĆENJE DISPOZICIJA
+==========================================
+
+1) Otvori PowerShell u mapi projekta:
+   cd C:\VSCode\pracenje-dispozicija
+
+2) Kreiraj i aktiviraj virtualno okruženje:
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+
+3) Postavi obaveznu tajnu (bez nje se aplikacija ne pokreće):
+   $env:DISPOZICIJE_TAJNA="promijeni-ovu-tajnu"
+
+4) Pokreni server:
+   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+   Za razvoj s automatskim reloadom:
+   python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+5) Otvori aplikaciju u pregledniku:
+   http://127.0.0.1:8000
+
+   Provjera zdravlja:
+   http://127.0.0.1:8000/health
+
+Zaustavljanje: u terminalu pritisni Ctrl+C.
+
+Napomene:
+- DISPOZICIJE_TAJNA je obavezna (app/auth.py).
+- Baza i PDF dokumenti su u mapi instance/ i nisu u Gitu.
+- Zadana baza: instance\dispozicije.db
+- Zadani uploads: instance\uploads
+- Opcionalno:
+  $env:DISPOZICIJE_DB="C:\VSCode\pracenje-dispozicija\instance\dispozicije.db"
+  $env:DISPOZICIJE_UPLOADS="C:\VSCode\pracenje-dispozicija\instance\uploads"
+- Pri pokretanju aplikacija inicijalizira/seed-a bazu prema potrebi.
+- Testovi koriste privremenu bazu i ne diraju instance/.

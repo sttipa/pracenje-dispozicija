@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registri — Dispozicije</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1c2430; }
+    h1, h2, h4 { margin-bottom: .5rem; }
+    nav a { margin-right: 1rem; }
+    section { border-top: 1px solid #ccd3dc; padding: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+    th, td { border: 1px solid #ccd3dc; padding: .4rem .6rem; text-align: left; }
+    .obrasci { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+    .obrazac { border: 1px solid #ccd3dc; border-radius: .4rem; padding: 1rem; min-width: 18rem; }
+    .polje { margin-bottom: .6rem; }
+    .polje label { display: block; font-size: .85rem; margin-bottom: .2rem; }
+    .polje input[type="text"], .polje input[type="number"], .polje input[type="date"],
+    .polje select { width: 100%; padding: .35rem; box-sizing: border-box; }
+    .poruka, .greska { padding: .75rem 1rem; border-radius: .4rem; margin-bottom: 1rem; }
+    .poruka { background: #e5f5e8; }
+    .greska { background: #fde8e8; }
+    .opasno { background: #fff1f1; color: #8a1c1c; }
+  </style>
+</head>
+<body>
+{% macro prikazi_obrazac(obrazac) %}
+  <div>
+    <h4>{{ 'Izmjena zapisa #' ~ obrazac.zapis_id if obrazac.zapis_id else 'Novi zapis' }}</h4>
+    <form id="{{ obrazac.id }}" method="post" action="{{ obrazac.akcija }}" class="obrazac">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+      {% for polje in obrazac.polja %}
+        {% set input_id = obrazac.id ~ '-' ~ polje.ime %}
+        <div class="polje">
+          <label for="{{ input_id }}">{{ polje.natpis }}</label>
+          {% if polje.tip == 'checkbox' %}
+            <input type="checkbox" id="{{ input_id }}" name="{{ polje.ime }}" value="1" {% if polje.checked %}checked{% endif %}>
+          {% elif polje.tip == 'select' %}
+            <select id="{{ input_id }}" name="{{ polje.ime }}" {% if polje.obavezan %}required{% endif %}>
+              {% if not polje.obavezan %}<option value="">— nije odabrano —</option>{% endif %}
+              {% for opcija in polje.opcije %}
+                <option value="{{ opcija.value }}" {% if opcija.selected %}selected{% endif %}>{{ opcija.label }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input type="{{ polje.tip }}" id="{{ input_id }}" name="{{ polje.ime }}" value="{{ polje.vrijednost }}" {% if polje.obavezan %}required{% endif %} {% if polje.tip == 'number' %}step="any" min="0"{% endif %}>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit">{{ obrazac.gumb }}</button>
+    </form>
+    {% if obrazac.akcija_brisanja %}
+      <form id="{{ obrazac.id }}-brisi" method="post" action="{{ obrazac.akcija_brisanja }}" onsubmit="return confirm('Stvarno obrisati ovaj zapis?');">
+    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
+        <button type="submit" class="opasno">Obriši</button>
+      </form>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+<header>
+  <h1>Registri</h1>
+  <p>Ovdje se održavaju šifarnici Faze 1. Dispozicija se vodi na razini šumarije.</p>
+</header>
+
+{% if poruka %}<div class="poruka">{{ poruka }}</div>{% endif %}
+{% if greska %}<div class="greska">{{ greska }}</div>{% endif %}
+
+<nav>
+  <a href="/radni">Radni modul</a>
+  {% for reg in registri %}<a href="#reg-{{ reg.kljuc }}">{{ reg.naziv }}</a>{% endfor %}
+</nav>
+
+{% for reg in registri %}
+  <section id="reg-{{ reg.kljuc }}">
+    <h2>{{ reg.naziv }}</h2>
+    <p>Broj zapisa: {{ brojevi[reg.kljuc] }}</p>
+    <div id="popis-{{ reg.kljuc }}">
+      <table>
+        <thead>
+          <tr>
+            <th>Zapis</th>
+            {% for natpis in reg.stupci %}<th>{{ natpis }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for red in podaci[reg.kljuc] %}
+            <tr>
+              <td>{{ red._prikaz }}</td>
+              {% for vrijednost in red._vrijednosti %}<td>{{ vrijednost.vrijednost }}</td>{% endfor %}
+            </tr>
+          {% else %}
+            <tr><td colspan="{{ reg.stupci|length + 1 }}">Nema zapisa.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="obrasci" id="obrasci-{{ reg.kljuc }}">
+      {% for obrazac in obrasci[reg.kljuc].postojeci %}{{ prikazi_obrazac(obrazac) }}{% endfor %}
+      {{ prikazi_obrazac(obrasci[reg.kljuc].novi) }}
+    </div>
+  </section>
+{% endfor %}
+</body>
+</html>
