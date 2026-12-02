@@ -22,6 +22,9 @@ from .izvoz import izvezi_csv
 from .pdf import pdf_dispozicije as _pdf_dispozicije
 from .pdf import pdf_ugovori as _pdf_ugovori
 from .pdf import wrap_za_pdf as _wrap_za_pdf
+from .pristup import provjeri_pokretanje as _provjeri_pokretanje
+from .pristup import smije_pisati as _smije_pisati
+from .pristup import trazena_prijava as _trazena_prijava
 from .uvoz import uvozi_kupce_i_ugovore
 from .validacija import broj as _broj
 from .validacija import checkbox as _checkbox
@@ -47,10 +50,7 @@ PLACENO_OPCIJE = (
 )
 JN_ROK_DANA = 15
 
-KOMERCIJALNI_ZAPISI = {"ugovori", "dispozicije", "blokade"}
 SVE_OTPREME = {"admin", "komercijala", "voditelj"}
-JN_KOMERCIJALNI_ZAPISI = {"jn", "javno_nadmetanje"}
-JN_SUMARIJSKI_ZAPISI = {"jn_popratnice"}
 OTPREMNI_ZAPISI = {"otpreme", "jn_popratnice"}
 
 IZVORI = {
@@ -381,56 +381,6 @@ KONFIG: dict[str, dict[str, Any]] = {
         ],
     },
 }
-
-
-def _provjeri_pokretanje(request: Request) -> None:
-    greska = getattr(request.app.state, "db_greska", None)
-    if greska is None:
-        return
-    status = greska[0]
-    if status == 503:
-        raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.")
-    raise HTTPException(500, "Baza nije ispravno inicijalizirana.")
-
-
-def _trazena_prijava(request: Request):
-    korisnik = auth.trenutni_korisnik(request)
-    if korisnik is None:
-        return None, RedirectResponse("/prijava", status_code=303)
-    return korisnik, None
-
-
-def _smije_pisati(
-    korisnik: dict[str, Any], kljuc: str, zapis: dict[str, Any] | None = None
-) -> tuple[bool, str]:
-    uloga = korisnik["uloga"]
-    if kljuc in JN_SUMARIJSKI_ZAPISI:
-        if uloga != "sumarija":
-            return False, "JN popratnice upisuje matična šumarija."
-        if zapis is not None and zapis["sumarija_id"] != korisnik["sumarija_id"]:
-            return False, "Ova JN popratnica pripada drugoj šumariji."
-        return True, ""
-    if uloga == "admin":
-        return True, ""
-    if kljuc in JN_KOMERCIJALNI_ZAPISI:
-        if uloga in {"komercijala", "voditelj"}:
-            return True, ""
-        if kljuc == "javno_nadmetanje":
-            return False, "JN dispozicije upisuje VOD, KOM ili ADM."
-        return False, "JN_STANJE mogu pisati samo komercijala, voditelj i admin."
-    if kljuc == "javno_nadmetanje":
-        return False, "JN dispozicije upisuje VOD, KOM ili ADM."
-    if kljuc in KOMERCIJALNI_ZAPISI:
-        if uloga in {"komercijala", "voditelj"}:
-            return True, ""
-        return False, "Dispozicije i ugovore mogu pisati samo komercijala, voditelj i admin."
-    if kljuc == "otpreme":
-        if uloga != "sumarija":
-            return False, "Popratnice upisuje samo matična šumarija ili admin."
-        if zapis is not None and zapis["sumarija_id"] != korisnik["sumarija_id"]:
-            return False, "Ova popratnica pripada drugoj šumariji."
-        return True, ""
-    return False, "Nemaš pravo na ovu radnju."
 
 
 def _zabrana_dokumenata(request: Request, korisnik: dict[str, Any]):
