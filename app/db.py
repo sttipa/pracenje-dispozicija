@@ -5,6 +5,7 @@ import re
 import sqlite3
 import unicodedata
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator, Sequence
 
@@ -381,16 +382,90 @@ def _migriraj_dispozicija_povratak(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE dispozicija ADD COLUMN zatvorena_napomena TEXT")
 
 
+SCHEMA_VERZIJA = 1
+
+
+def _env_int(ime: str, zadano: int) -> int:
+    try:
+        vrijednost = int(os.environ.get(ime, "").strip())
+    except (TypeError, ValueError):
+        return zadano
+    return vrijednost if vrijednost > 0 else zadano
+
+
+def _ima_tablica(conn: sqlite3.Connection) -> bool:
+    broj = conn.execute(
+        "SELECT COUNT(*) FROM sqlite_master "
+        "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchone()[0]
+    return int(broj) > 0
+
+
+def _backup_dir() -> Path:
+    vrijednost = os.environ.get("DISPOZICIJE_BACKUP_DIR", "").strip()
+    return Path(vrijednost) if vrijednost else db_path().parent / "backups"
+
+
+def _ocisti_backupove(direktorij: Path, zadrzi: int) -> None:
+    datoteke = sorted(
+        direktorij.glob("dispozicije-*.db"),
+        key=lambda putanja: putanja.name,
+        reverse=True,
+    )
+    for stara in datoteke[zadrzi:]:
+        try:
+            stara.unlink()
+        except OSError:
+            pass
+
+
+def napravi_backup(conn: sqlite3.Connection) -> Path | None:
+    """Napravi online kopiju baze prije migracije. Vraća putanju ili None."""
+    if str(db_path()) == ":memory:":
+        return None
+    direktorij = _backup_dir()
+    direktorij.mkdir(parents=True, exist_ok=True)
+    naziv = "dispozicije-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".db"
+    odrediste = direktorij / naziv
+    cilj = sqlite3.connect(odrediste)
+    try:
+        conn.backup(cilj)
+    finally:
+        cilj.close()
+    _ocisti_backupove(direktorij, _env_int("DISPOZICIJE_BACKUP_KOPIJA", 5))
+    return odrediste
+
+
+def _migracija_1(conn: sqlite3.Connection) -> None:
+    """Konsolidira sve povijesne migracije do verzije 1."""
+    _migriraj_korisnik_prijavu(conn)
+    conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    _migriraj_kupac_blokadu_do(conn)
+    _migriraj_kupac_blokada_razlog(conn)
+    _migriraj_tipove_tr_pr(conn)
+    _migriraj_dispozicija_bez_vrsta_klasa_fk(conn)
+    _migriraj_jn(conn)
+    _migriraj_dispozicija_povratak(conn)
+
+
+# Kad god se mijenja shema, povećaj SCHEMA_VERZIJA i dodaj odgovarajuću
+# funkciju u MIGRACIJE. Postojeće baze se migriraju inkrementalno.
+MIGRACIJE = {
+    1: _migracija_1,
+}
+
+
 def init_schema() -> None:
     with connect() as conn:
-        _migriraj_korisnik_prijavu(conn)
-        conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        _migriraj_kupac_blokadu_do(conn)
-        _migriraj_kupac_blokada_razlog(conn)
-        _migriraj_tipove_tr_pr(conn)
-        _migriraj_dispozicija_bez_vrsta_klasa_fk(conn)
-        _migriraj_jn(conn)
-        _migriraj_dispozicija_povratak(conn)
+        verzija = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if verzija >= SCHEMA_VERZIJA:
+            return
+        if _ima_tablica(conn):
+            napravi_backup(conn)
+        for ciljna in range(verzija + 1, SCHEMA_VERZIJA + 1):
+            MIGRACIJE[ciljna](conn)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERZIJA}")
+        conn.commit()
 
 
 def is_lock_error(exc: sqlite3.OperationalError) -> bool:

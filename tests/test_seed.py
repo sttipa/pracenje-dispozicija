@@ -956,3 +956,55 @@ def test_wal_je_ukljucen(env_db: Path) -> None:
         sinhroni = conn.execute("PRAGMA synchronous").fetchone()[0]
     assert str(rezim).lower() == "wal"
     assert int(sinhroni) == 1
+
+
+def test_user_version_se_postavlja(env_db: Path) -> None:
+    seed_database()
+    with db.connect() as conn:
+        verzija = int(conn.execute("PRAGMA user_version").fetchone()[0])
+    assert verzija == db.SCHEMA_VERZIJA
+
+
+def test_svjeza_baza_ne_stvara_backup(
+    env_db: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    direktorij = tmp_path / "backups"
+    monkeypatch.setenv("DISPOZICIJE_BACKUP_DIR", str(direktorij))
+    seed_database()
+    assert list(direktorij.glob("dispozicije-*.db")) == []
+
+
+def test_backup_prije_migracije(
+    env_db: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    direktorij = tmp_path / "backups"
+    monkeypatch.setenv("DISPOZICIJE_BACKUP_DIR", str(direktorij))
+
+    with sqlite3.connect(env_db) as conn:
+        conn.executescript(db.SCHEMA_PATH.read_text(encoding="utf-8"))
+        conn.execute("INSERT INTO sumarija (kod, naziv) VALUES ('OLD', 'Stara sumarija')")
+
+    db.init_schema()
+
+    datoteke = list(direktorij.glob("dispozicije-*.db"))
+    assert len(datoteke) == 1
+    with sqlite3.connect(datoteke[0]) as kopija:
+        broj = kopija.execute(
+            "SELECT COUNT(*) FROM sumarija WHERE kod = 'OLD'"
+        ).fetchone()[0]
+    assert broj == 1
+
+
+def test_backup_retention(
+    env_db: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    direktorij = tmp_path / "backups"
+    monkeypatch.setenv("DISPOZICIJE_BACKUP_DIR", str(direktorij))
+    monkeypatch.setenv("DISPOZICIJE_BACKUP_KOPIJA", "2")
+    seed_database()
+
+    with db.connect() as conn:
+        for _ in range(4):
+            db.napravi_backup(conn)
+
+    assert len(list(direktorij.glob("dispozicije-*.db"))) == 2
