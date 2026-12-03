@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 import mimetypes
 import re
+import secrets
 import sqlite3
+import time
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -10,18 +13,21 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, db
+from . import auth, db, metrike
 from .audit import router as audit_router
 from .dashboard import router as dashboard_router
+from .logiranje import konfiguriraj_logiranje
 from .prijava import router as prijava_router
 from .radni_rute import router as radni_router
 from .seed import seed_database
 
 mimetypes.add_type("image/webp", ".webp")
+konfiguriraj_logiranje()
+logger = logging.getLogger("dispozicije")
 
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
 
@@ -185,6 +191,33 @@ async def csrf_kolacic(request: Request, pozovi):
     if auth.CSRF_COOKIE not in request.cookies:
         auth.postavi_csrf(odgovor, token)
     return odgovor
+
+
+@app.middleware("http")
+async def zapisuj_zahtjeve(request: Request, pozovi):
+    request_id = request.headers.get("x-request-id") or secrets.token_hex(8)
+    request.state.request_id = request_id
+    pocetak = time.perf_counter()
+    status = 500
+    try:
+        odgovor = await pozovi(request)
+        status = odgovor.status_code
+        return odgovor
+    finally:
+        trajanje = time.perf_counter() - pocetak
+        metrike.zabiljezi(status, trajanje)
+        logger.info(
+            "http_zahtjev",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": status,
+                "ms": round(trajanje * 1000, 2),
+            },
+        )
+        if "odgovor" in locals():
+            odgovor.headers["X-Request-ID"] = request_id
 
 
 app.include_router(prijava_router, dependencies=[Depends(auth.provjeri_csrf)])
@@ -619,7 +652,21 @@ async def _mutacija(request: Request, kljuc: str, zapis_id: int | None, brisanje
 @app.get("/health")
 def health() -> dict[str, str]:
     _provjeri_pokretanje()
+    try:
+        with db.connect() as conn:
+            conn.execute("SELECT 1").fetchone()
+    except sqlite3.OperationalError as exc:
+        if db.is_lock_error(exc):
+            raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.") from exc
+        raise HTTPException(500, "Baza nije dostupna.") from exc
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(
+        metrike.prometheus(), media_type="text/plain; version=0.0.4; charset=utf-8"
+    )
 
 
 @app.get("/registri")
