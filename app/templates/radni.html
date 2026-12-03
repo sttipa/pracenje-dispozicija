@@ -117,7 +117,6 @@
 <section id="rad-ugovori" class="panel {% if aktivna_sekcija == 'ugovori' %}aktivan{% endif %}">
   <h2>Ugovori</h2>
   <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="sekcija" value="ugovori">
     <div><label for="ug-pretraga">Pretraga</label><input id="ug-pretraga" type="text" name="ug_pretraga" placeholder="kupac, vrsta, klasa, godina" value="{{ filteri['ugovori']['ug_pretraga'] }}"></div>
     <div><label for="ug-godina">Godina</label><select id="ug-godina" name="ug_godina"><option value="">Sve godine</option>{% for godina in filter_opcije.godine %}<option value="{{ godina }}" {% if filteri['ugovori']['ug_godina'] == godina %}selected{% endif %}>{{ godina }}</option>{% endfor %}</select></div>
@@ -191,7 +190,6 @@
 <section id="rad-dokumenti" class="panel {% if aktivna_sekcija == 'dokumenti' %}aktivan{% endif %}">
   <h2>Dokumenti kupaca</h2>
   <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="sekcija" value="dokumenti">
     <div><label for="dok-pretraga">Pretraga kupca</label><input id="dok-pretraga" type="text" name="dok_pretraga" placeholder="naziv ili OIB" value="{{ filteri['dokumenti']['dok_pretraga'] }}"></div>
     <button type="submit">Filtriraj</button>
@@ -255,7 +253,6 @@
   <h2>JN_STANJE — javna nabava</h2>
   <p class="brojac">Crvena ispuna označava neplaćeno javno nadmetanje starije od 15 dana.</p>
   <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="sekcija" value="jn">
     <div><label for="jn-pretraga">Pretraga</label><input id="jn-pretraga" type="text" name="jn_pretraga" placeholder="broj JN, kupac, šumarija" value="{{ filteri['jn']['jn_pretraga'] }}"></div>
     <div><label for="jn-sumarija">Šumarija</label><select id="jn-sumarija" name="jn_sumarija_id"><option value="">Sve šumarije</option>{% for opcija in filter_opcije.sumarije %}<option value="{{ opcija.id }}" {% if filteri['jn']['jn_sumarija_id'] == opcija.id %}selected{% endif %}>{{ opcija.kod }} — {{ opcija.naziv }}</option>{% endfor %}</select></div>
@@ -306,7 +303,6 @@
   <h2>{{ 'Moje dispozicije' if uloga == 'sumarija' else 'Dispozicije' }}</h2>
   <a class="gumb" href="{{ pdf_url }}" target="_blank" rel="noopener">Ispis u PDF</a>
   <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="sekcija" value="dispozicije">
     <div><label for="dis-pretraga">Pretraga</label><input id="dis-pretraga" type="text" name="dis_pretraga" placeholder="broj, kupac, šumarija" value="{{ filteri['dispozicije']['dis_pretraga'] }}"></div>
     <div><label for="dis-status">Status</label><select id="dis-status" name="dis_status"><option value="">Svi statusi</option>{% for opcija in filter_opcije.statusi %}<option value="{{ opcija.value }}" {% if filteri['dispozicije']['dis_status'] == opcija.value %}selected{% endif %}>{{ opcija.label }}</option>{% endfor %}</select></div>
@@ -362,7 +358,6 @@
   <p class="brojac">Dispozicije pišu VOD, KOM i ADM. Šumarije vide samo svoje JN dispozicije i u njih upisuju otpremu. Mora se zatvoriti na 0 m³.</p>
   <a class="gumb" href="{{ pdf_url_jn }}" target="_blank" rel="noopener" aria-label="Ispis JN_dispozicija u PDF">Ispis u PDF</a>
   <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="sekcija" value="javno_nadmetanje">
     <div><label for="jnk-pretraga">Pretraga</label><input id="jnk-pretraga" type="text" name="jnk_pretraga" placeholder="JN, broj dispozicije, kupac" value="{{ filteri['javno_nadmetanje']['jnk_pretraga'] }}"></div>
     <div><label for="jnk-status">Status</label><select id="jnk-status" name="jnk_status"><option value="">Svi statusi</option>{% for opcija in filter_opcije.statusi %}<option value="{{ opcija.value }}" {% if filteri['javno_nadmetanje']['jnk_status'] == opcija.value %}selected{% endif %}>{{ opcija.label }}</option>{% endfor %}</select></div>
@@ -430,7 +425,6 @@
 <section id="rad-blokade" class="panel {% if aktivna_sekcija == 'blokade' %}aktivan{% endif %}">
   <h2>STOP potvrde</h2>
   <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="sekcija" value="blokade">
     <div><label for="blk-pretraga">Pretraga</label><input id="blk-pretraga" type="text" name="blk_pretraga" placeholder="kupac, OIB, razlog" value="{{ filteri['blokade']['blk_pretraga'] }}"></div>
     <button type="submit">Filtriraj</button>

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,17 @@ def test_pozadina_prijave_je_optimizirana(env_db: Path) -> None:
         odgovor = klijent.get("/static/prijava-akcent.webp")
     assert odgovor.status_code == 200
     assert odgovor.headers["content-type"] == "image/webp"
+
+
+def test_get_filter_forme_ne_sadrze_csrf(env_db: Path) -> None:
+    with TestClient(app) as klijent:
+        klijent.post("/prijava", data={"kod": "ADM", "pin": "1234"})
+        stranice = [klijent.get("/radni"), klijent.get("/audit")]
+    obrazac = re.compile(r'<form[^>]*method="get"[^>]*>(.*?)</form>', re.S)
+    for odgovor in stranice:
+        assert odgovor.status_code == 200
+        for sadrzaj in obrazac.findall(odgovor.text):
+            assert "name=\"csrf\"" not in sadrzaj
 
 
 def test_stranice_koriste_zajednicki_css(env_db: Path) -> None:

@@ -10,7 +10,6 @@
 {% set prefiks = {'otpreme': 'otp', 'jn_popratnice': 'jnp'}[sekcija] %}
 {% set f = filteri[sekcija] %}
 <form class="filter" method="get" action="/radni">
-    <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}">
   <input type="hidden" name="sekcija" value="{{ sekcija }}">
   <div><label for="{{ prefiks }}-pretraga">Pretraga</label><input id="{{ prefiks }}-pretraga" type="text" name="{{ prefiks }}_pretraga" placeholder="popratnica, dispozicija, kupac, šumarija, vrsta" value="{{ f[prefiks ~ '_pretraga'] }}"></div>
   <div><label for="{{ prefiks }}-ponistena">Poništena</label><select id="{{ prefiks }}-ponistena" name="{{ prefiks }}_ponistena"><option value="">Sve</option><option value="0" {% if f[prefiks ~ '_ponistena'] == '0' %}selected{% endif %}>ne</option><option value="1" {% if f[prefiks ~ '_ponistena'] == '1' %}selected{% endif %}>da</option></select></div>
