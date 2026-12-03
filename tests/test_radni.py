@@ -777,14 +777,14 @@ def test_prijava_koristi_suptilne_pozadinske_slike(env_db: Path) -> None:
         odgovor = gost.get("/prijava")
         assert odgovor.status_code == 200, odgovor.text
         assert "/static/prijava-pozadina.avif" in odgovor.text
-        assert "/static/prijava-akcent.gif" in odgovor.text
+        assert "/static/prijava-akcent.webp" in odgovor.text
         assert 'class="prijava-kartica"' in odgovor.text
         assert 'action="/prijava"' in odgovor.text
         assert 'name="kod"' in odgovor.text
         assert 'name="pin"' in odgovor.text
         assert 'type="password"' in odgovor.text
 
-        for putanja in ("/static/prijava-pozadina.avif", "/static/prijava-akcent.gif"):
+        for putanja in ("/static/prijava-pozadina.avif", "/static/prijava-akcent.webp"):
             slika = gost.get(putanja)
             assert slika.status_code == 200, putanja
             assert slika.headers["content-type"].startswith("image/")
