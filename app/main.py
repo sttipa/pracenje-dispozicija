@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from . import auth, db
 from .audit import router as audit_router
 from .prijava import router as prijava_router
-from .radni import router as radni_router
+from .radni_rute import router as radni_router
 from .seed import seed_database
 
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
