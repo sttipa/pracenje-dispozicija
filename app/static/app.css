@@ -90,3 +90,38 @@ th, td { border: 1px solid #ccd3dc; text-align: left; }
 .audit .brojac { color: #4a5866; }
 .audit .stranice a, .audit .stranice span { margin-right: 1rem; }
 .audit .prazno { color: #4a5866; font-style: italic; }
+
+/* Nadzorna ploca */
+.dashboard .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: 1.5rem 0 2rem; }
+.dashboard .kartica { border: 1px solid #ccd3dc; border-radius: .5rem; padding: 1rem; background: #fafbfc; }
+.dashboard .kartica h2 { font-size: .9rem; color: #4a5866; margin: 0 0 .4rem; }
+.dashboard .kartica .broj { font-size: 1.8rem; font-weight: 700; margin: 0; }
+.dashboard .kartica .sitno { color: #55606f; font-size: .8rem; margin: .25rem 0 0; }
+.dashboard section { margin-bottom: 2rem; }
+.dashboard .tablica-okvir { overflow-x: auto; }
+
+/* Responzivnost i pristupacnost */
+.tablica-okvir { overflow-x: auto; }
+:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 2px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  body { margin: 1rem; }
+  .radni header .korisnik { float: none; text-align: left; margin-bottom: .75rem; }
+  .radni .dokument-raspored { grid-template-columns: 1fr; }
+  .radni .filter { flex-direction: column; align-items: stretch; }
+  .radni .filter input, .radni .filter select, .radni .filter button { width: 100%; }
+  .dashboard .kpi { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .dashboard .kpi { grid-template-columns: 1fr; }
+  .radni .tabovi { overflow-x: auto; }
+  .registri .obrasci { flex-direction: column; }
+  .registri .obrazac { min-width: 0; width: 100%; }
+  .audit .filter { flex-direction: column; align-items: stretch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}

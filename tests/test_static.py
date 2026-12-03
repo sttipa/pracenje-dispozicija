@@ -23,6 +23,9 @@ def test_zajednicki_css_se_posluzuje(env_db: Path) -> None:
     assert ".radni .panel" in odgovor.text
     assert ".registri .obrasci" in odgovor.text
     assert ".audit .filter" in odgovor.text
+    assert ".dashboard .kpi" in odgovor.text
+    assert "@media (max-width: 760px)" in odgovor.text
+    assert ":focus-visible" in odgovor.text
 
 
 def test_pozadina_prijave_je_optimizirana(env_db: Path) -> None:
