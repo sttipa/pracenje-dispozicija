@@ -81,6 +81,7 @@
 <header>
   <div class="korisnik">
     {{ korisnik.ime }} ({{ korisnik.kod }})<br>
+    <a href="/dashboard">Nadzorna ploča</a><br>
     {% if uloga == 'admin' %}<a href="/registri">Registri</a> · <a href="/audit">Audit</a><br>{% endif %}
     <form method="post" action="/odjava">
     <input type="hidden" name="csrf" value="{{ request.state.csrf_token }}"><button type="submit">Odjavi se</button></form>
@@ -101,11 +102,11 @@
   {% endif %}
 </header>
 
-{% if poruka %}<div class="poruka">{{ poruka }}</div>{% endif %}
+{% if poruka %}<div class="poruka" role="status">{{ poruka }}</div>{% endif %}
 {% if upozorenje %}<div class="upozorenje-poruka">{{ upozorenje }}</div>{% endif %}
-{% if greska %}<div class="greska">{{ greska }}</div>{% endif %}
+{% if greska %}<div class="greska" role="alert">{{ greska }}</div>{% endif %}
 
-<nav class="tabovi">
+<nav class="tabovi" aria-label="Sekcije radnog modula">
   {% for tab in tabovi %}
     <button type="button" class="tab {% if tab.kljuc == aktivna_sekcija %}aktivan{% endif %}" data-tab="rad-{{ tab.kljuc }}">{{ tab.naziv }}</button>
   {% endfor %}

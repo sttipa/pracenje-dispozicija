@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nadzorna ploča — Dispozicije</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="dashboard">
+<header>
+  <h1>Nadzorna ploča</h1>
+  <p>Pregled ključnih pokazatelja{% if korisnik.uloga == 'sumarija' %} za {{ korisnik.sumarija_naziv }}{% endif %}.</p>
+</header>
+
+<nav aria-label="Glavna navigacija">
+  <a href="/radni">Radni modul</a>
+  <a href="/dashboard" aria-current="page">Nadzorna ploča</a>
+  {% if korisnik.uloga == 'admin' %}<a href="/registri">Registri</a> <a href="/audit">Audit</a>{% endif %}
+</nav>
+
+<main>
+  <section class="kpi" aria-label="Ključni pokazatelji">
+    <article class="kartica">
+      <h2>Otvorene dispozicije</h2>
+      <p class="broj">{{ kpi.otvorene }}</p>
+    </article>
+    <article class="kartica">
+      <h2>Zatvorene dispozicije</h2>
+      <p class="broj">{{ kpi.zatvorene }}</p>
+    </article>
+    <article class="kartica">
+      <h2>Otpremljeno</h2>
+      <p class="broj">{{ "%.2f"|format(kpi.otpremljeno) }} {{ jedinica }}</p>
+      <p class="sitno">{{ kpi.otpreme }} otprema</p>
+    </article>
+    <article class="kartica">
+      <h2>Ugovori</h2>
+      <p class="broj">{{ kpi.ugovori }}</p>
+    </article>
+    <article class="kartica">
+      <h2>JN bez uplate</h2>
+      <p class="broj">{{ kpi.jn_rok }}</p>
+      <p class="sitno">rok prekoračen</p>
+    </article>
+    <article class="kartica">
+      <h2>Kupci</h2>
+      <p class="broj">{{ kpi.kupci }}</p>
+      <p class="sitno">{{ kpi.blokirani }} blokiranih</p>
+    </article>
+  </section>
+
+  <section aria-labelledby="top-sumarije">
+    <h2 id="top-sumarije">Otprema po šumarijama</h2>
+    {% if kpi.po_sumariji %}
+    <div class="tablica-okvir">
+      <table>
+        <caption>Prvih pet šumarija prema otpremljenoj količini</caption>
+        <thead>
+          <tr><th scope="col">Šumarija</th><th scope="col">Otpreme</th><th scope="col">Količina ({{ jedinica }})</th></tr>
+        </thead>
+        <tbody>
+          {% for red in kpi.po_sumariji %}
+          <tr><th scope="row">{{ red.naziv }}</th><td>{{ red.broj }}</td><td>{{ "%.2f"|format(red.kolicina) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>Nema evidentiranih otprema.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="zadnje-otpreme">
+    <h2 id="zadnje-otpreme">Zadnje otpreme</h2>
+    {% if kpi.zadnje %}
+    <div class="tablica-okvir">
+      <table>
+        <caption>Posljednjih pet otprema</caption>
+        <thead>
+          <tr><th scope="col">Datum</th><th scope="col">Popratnica</th><th scope="col">Dispozicija</th><th scope="col">Šumarija</th><th scope="col">Količina ({{ jedinica }})</th></tr>
+        </thead>
+        <tbody>
+          {% for red in kpi.zadnje %}
+          <tr><td>{{ red.datum }}</td><td>{{ red.broj_popratnice }}</td><td>{{ red.dispozicija }}</td><th scope="row">{{ red.sumarija }}</th><td>{{ "%.2f"|format(red.kolicina) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>Nema evidentiranih otprema.</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

@@ -46,11 +46,12 @@
   <p>Ovdje se održavaju šifarnici Faze 1. Dispozicija se vodi na razini šumarije.</p>
 </header>
 
-{% if poruka %}<div class="poruka">{{ poruka }}</div>{% endif %}
-{% if greska %}<div class="greska">{{ greska }}</div>{% endif %}
+{% if poruka %}<div class="poruka" role="status">{{ poruka }}</div>{% endif %}
+{% if greska %}<div class="greska" role="alert">{{ greska }}</div>{% endif %}
 
-<nav>
+<nav aria-label="Glavna navigacija">
   <a href="/radni">Radni modul</a>
+  <a href="/dashboard">Nadzorna ploča</a>
   <a href="/audit">Audit</a>
   {% for reg in registri %}<a href="#reg-{{ reg.kljuc }}">{{ reg.naziv }}</a>{% endfor %}
 </nav>

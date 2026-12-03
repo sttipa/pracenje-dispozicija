@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 
 from . import auth, db
 from .audit import router as audit_router
+from .dashboard import router as dashboard_router
 from .prijava import router as prijava_router
 from .radni_rute import router as radni_router
 from .seed import seed_database
@@ -189,6 +190,7 @@ async def csrf_kolacic(request: Request, pozovi):
 app.include_router(prijava_router, dependencies=[Depends(auth.provjeri_csrf)])
 app.include_router(radni_router, dependencies=[Depends(auth.provjeri_csrf)])
 app.include_router(audit_router, dependencies=[Depends(auth.provjeri_csrf)])
+app.include_router(dashboard_router, dependencies=[Depends(auth.provjeri_csrf)])
 
 
 def _provjeri_pokretanje() -> None:
