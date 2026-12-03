@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import mimetypes
 import re
 import sqlite3
 from contextlib import asynccontextmanager
@@ -18,6 +19,8 @@ from .audit import router as audit_router
 from .prijava import router as prijava_router
 from .radni_rute import router as radni_router
 from .seed import seed_database
+
+mimetypes.add_type("image/webp", ".webp")
 
 templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
 

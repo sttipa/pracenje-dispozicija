@@ -24,6 +24,16 @@ def test_zajednicki_css_se_posluzuje(env_db: Path) -> None:
     assert ".audit .filter" in odgovor.text
 
 
+def test_pozadina_prijave_je_optimizirana(env_db: Path) -> None:
+    putanja = Path(__file__).resolve().parents[1] / "app" / "static" / "prijava-akcent.webp"
+    assert putanja.is_file()
+    assert putanja.stat().st_size < 300_000
+    with TestClient(app) as klijent:
+        odgovor = klijent.get("/static/prijava-akcent.webp")
+    assert odgovor.status_code == 200
+    assert odgovor.headers["content-type"] == "image/webp"
+
+
 def test_stranice_koriste_zajednicki_css(env_db: Path) -> None:
     with TestClient(app) as klijent:
         prijava = klijent.post(
