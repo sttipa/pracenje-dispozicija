@@ -46,6 +46,14 @@ from .pdf import wrap_za_pdf as _wrap_za_pdf
 from .pristup import provjeri_pokretanje as _provjeri_pokretanje
 from .pristup import smije_pisati as _smije_pisati
 from .pristup import trazena_prijava as _trazena_prijava
+from .upiti import broj_stranice as _broj_stranice
+from .upiti import dispozicije_filteri as _dispozicije_filteri
+from .upiti import jn_dispozicije_filteri as _jn_dispozicije_filteri
+from .upiti import otpreme_filteri as _otpreme_filteri
+from .upiti import redoslijed as _redoslijed
+from .upiti import uvjet_like as _uvjet_like
+from .upiti import uvjeti_dispozicije as _uvjeti_dispozicije
+from .upiti import uvjeti_otpreme as _uvjeti_otpreme
 from .uvoz import uvozi_kupce_i_ugovore
 from .validacija import broj as _broj
 from .validacija import checkbox as _checkbox
@@ -60,31 +68,6 @@ class GreskaForme(ValueError):
     def __init__(self, poruka: str, polje: str | None = None):
         super().__init__(poruka)
         self.polje = polje
-
-
-def _parametar(request: Request, ime: str) -> str:
-    return request.query_params.get(ime, "").strip()
-
-
-def _cijeli_parametar(request: Request, ime: str) -> int | None:
-    try:
-        return int(_parametar(request, ime))
-    except ValueError:
-        return None
-
-
-def _uvjet_like(tekst: str, stupci: list[str]) -> tuple[str, list[str]]:
-    if not tekst:
-        return "", []
-    normalizirano = db.normaliziraj_tekst(tekst)
-    normalizirano = (
-        normalizirano.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    )
-    like = f"%{normalizirano}%"
-    uvjet = " OR ".join(
-        f"norm_tekst({stupac}) LIKE ? ESCAPE '\\'" for stupac in stupci
-    )
-    return f"({uvjet})", [like] * len(stupci)
 
 
 def _zabrana_dokumenata(request: Request, korisnik: dict[str, Any]):
@@ -1003,130 +986,6 @@ def _obrazac(
 
 
 STRANICA_VELICINA = 20
-
-
-def _broj_stranice(request: Request) -> int:
-    try:
-        return max(1, int(request.query_params.get("stranica", "1")))
-    except ValueError:
-        return 1
-
-
-def _decimal_filter(request: Request, ime: str) -> float | None:
-    tekst = request.query_params.get(ime, "").strip().replace(",", ".")
-    if not tekst:
-        return None
-    try:
-        vrijednost = float(tekst)
-    except ValueError:
-        return None
-    if not math.isfinite(vrijednost) or vrijednost < 0:
-        return None
-    return vrijednost
-
-
-def _redoslijed(kljuc: str, sort: str, smjer: str, uloga: str) -> str:
-    dopusteno = SORT_OPCIJE[kljuc]
-    if uloga == "sumarija" and kljuc in SORT_SUMARIJA and sort not in SORT_SUMARIJA[kljuc]:
-        sort = ""
-    stupac = dopusteno.get(sort) if sort else None
-    if stupac is None:
-        return f"ORDER BY {SORT_ZADANO[kljuc]}"
-    smjer_sql = "DESC" if smjer == "desc" else "ASC"
-    return f"ORDER BY {stupac} {smjer_sql}, {SORT_TIE[kljuc]}"
-
-
-def _dispozicije_filteri(request: Request, scope_id: int | None) -> dict[str, Any]:
-    pretraga = _parametar(request, "pretraga")
-    status = _parametar(request, "dis_status")
-    smjer = _parametar(request, "dis_smjer")
-    return {
-        "dis_pretraga": _parametar(request, "dis_pretraga") or pretraga,
-        "dis_status": status if status in {"otvorena", "zatvorena"} else "",
-        "dis_sumarija_id": scope_id if scope_id is not None else _cijeli_parametar(request, "dis_sumarija_id"),
-        "dis_min_kolicina": _decimal_filter(request, "dis_min_kolicina"),
-        "dis_sort": _parametar(request, "dis_sort"),
-        "dis_smjer": smjer if smjer in {"asc", "desc"} else "asc",
-    }
-
-
-def _uvjeti_dispozicije(
-    filteri_d: dict[str, Any], scope_id: int | None
-) -> tuple[str, list[Any]]:
-    uvjeti: list[str] = ["d.javna_nabava = 0"]
-    parametri: list[Any] = []
-    if scope_id is not None:
-        uvjeti.append("d.sumarija_id = ?")
-        parametri.append(scope_id)
-    uvjet, dodatni = _uvjet_like(
-        filteri_d["dis_pretraga"], ["d.broj", "k.naziv", "s.naziv"]
-    )
-    if uvjet:
-        uvjeti.append(uvjet)
-        parametri.extend(dodatni)
-    if filteri_d["dis_status"]:
-        uvjeti.append("d.status = ?")
-        parametri.append(filteri_d["dis_status"])
-    if filteri_d["dis_min_kolicina"] is not None:
-        uvjeti.append(f"{PREOSTALO_D} > ?")
-        parametri.append(filteri_d["dis_min_kolicina"])
-    if filteri_d["dis_sumarija_id"] is not None:
-        uvjeti.append("d.sumarija_id = ?")
-        parametri.append(filteri_d["dis_sumarija_id"])
-    return ("WHERE " + " AND ".join(uvjeti) if uvjeti else ""), parametri
-
-
-def _jn_dispozicije_filteri(request: Request, scope_id: int | None) -> dict[str, Any]:
-    status = _parametar(request, "jnk_status")
-    smjer = _parametar(request, "jnk_smjer")
-    return {
-        "jnk_pretraga": _parametar(request, "jnk_pretraga"),
-        "jnk_sumarija_id": scope_id if scope_id is not None else _cijeli_parametar(request, "jnk_sumarija_id"),
-        "jnk_status": status if status in {"otvorena", "zatvorena"} else "",
-        "jnk_sort": _parametar(request, "jnk_sort"),
-        "jnk_smjer": smjer if smjer in {"asc", "desc"} else "asc",
-    }
-
-
-def _otpreme_filteri(request: Request, prefiks: str) -> dict[str, Any]:
-    ponistena = _parametar(request, f"{prefiks}_ponistena")
-    smjer = _parametar(request, f"{prefiks}_smjer")
-    return {
-        f"{prefiks}_pretraga": _parametar(request, f"{prefiks}_pretraga")
-        or _parametar(request, "pretraga"),
-        f"{prefiks}_ponistena": ponistena if ponistena in {"0", "1"} else "",
-        f"{prefiks}_min_kolicina": _decimal_filter(request, f"{prefiks}_min_kolicina"),
-        f"{prefiks}_sort": _parametar(request, f"{prefiks}_sort"),
-        f"{prefiks}_smjer": smjer if smjer in {"asc", "desc"} else "asc",
-    }
-
-
-def _uvjeti_otpreme(
-    filteri_o: dict[str, Any], scope_id: int | None, prefiks: str, kljuc: str
-) -> tuple[str, list[Any]]:
-    uvjeti = (
-        ["d.javna_nabava = 0"]
-        if kljuc == "otpreme"
-        else ["d.javna_nabava = 1", "d.jn_id IS NOT NULL"]
-    )
-    parametri: list[Any] = []
-    if scope_id is not None:
-        uvjeti.append("d.sumarija_id = ?")
-        parametri.append(scope_id)
-    uvjet, dodatni = _uvjet_like(
-        filteri_o[f"{prefiks}_pretraga"],
-        ["o.broj_popratnice", "d.broj", "k.naziv", "s.naziv", "v.kod", "kl.kod"],
-    )
-    if uvjet:
-        uvjeti.append(uvjet)
-        parametri.extend(dodatni)
-    if filteri_o[f"{prefiks}_ponistena"]:
-        uvjeti.append("o.ponistena = ?")
-        parametri.append(int(filteri_o[f"{prefiks}_ponistena"]))
-    if filteri_o[f"{prefiks}_min_kolicina"] is not None:
-        uvjeti.append("o.kolicina > ?")
-        parametri.append(filteri_o[f"{prefiks}_min_kolicina"])
-    return ("WHERE " + " AND ".join(uvjeti)), parametri
 
 
 def _dispozicije_za_ispis(request: Request, korisnik: dict[str, Any]) -> list[dict[str, Any]]:
