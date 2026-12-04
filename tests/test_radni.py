@@ -1160,7 +1160,10 @@ def test_izjava_ne_moze_smanjiti_ugovor_ispod_izdanih_dispozicija(client: TestCl
         data={"iznos": "-50", "datum": "2026-02-01", "napomena": "Prebaceno drugome"},
         follow_redirects=False,
     )
-    assert odgovor.status_code == 303, odgovor.text
+    assert odgovor.status_code == 400, odgovor.text
+    assert "ispod ve" in odgovor.text
+    assert 'value="-50"' in odgovor.text
+    assert "Prebaceno drugome" in odgovor.text
     assert db.fetch_one("SELECT COUNT(*) AS broj FROM izjava")["broj"] == 0
 
 
@@ -2082,10 +2085,16 @@ def test_jn_popratnice_filter_i_sort(client: TestClient) -> None:
                 conn.execute(
                     """
                     INSERT INTO otprema
-                        (broj_popratnice, dispozicija_id, datum, kolicina, napomena, ponistena)
-                    VALUES (?, ?, ?, ?, '', 0)
+                        (broj_popratnice, sumarija_id, dispozicija_id, datum, kolicina, napomena, ponistena)
+                    VALUES (?, ?, ?, ?, ?, '', 0)
                     """,
-                    (f"P-JNP-STR-{redni:02d}", jd_b, "2026-01-16", 0.01),
+                    (
+                        f"P-JNP-STR-{redni:02d}",
+                        _id("sumarija:JA"),
+                        jd_b,
+                        "2026-01-16",
+                        0.01,
+                    ),
                 )
 
     stranice = _panel(client.get("/radni?sekcija=jn_popratnice&jnp_sort=kupac"))
@@ -2296,3 +2305,141 @@ def test_jn_dispozicije_sortiranje_radi_i_za_sumariju(client: TestClient) -> Non
     assert "jnk_sort=kolicina" in panel
     tablica = panel.split("<tbody>", 1)[1]
     assert tablica.index("JD-SORT-VELIKA") < tablica.index("JD-SORT-MALA")
+
+
+def test_popratnica_dobiva_automatski_broj_po_sumariji_i_datumu(
+    client: TestClient,
+) -> None:
+    kupac_id = _novi_kupac("Auto popratnica", "470")
+    ugovor_id = _novi_ugovor(client, kupac_id, 100)
+    dispozicije = [
+        _nova_dispozicija(client, kupac_id, f"D-AUTO-{i}", 10, ugovor_id)
+        for i in range(1, 4)
+    ]
+
+    for dispozicija_id, datum in zip(
+        dispozicije, ("2026-01-16", "2026-01-16", "2026-01-17")
+    ):
+        podaci = _otprema_podaci("", dispozicija_id, 1)
+        podaci["datum"] = datum
+        odgovor = client.post(
+            "/radni/otpreme/novo", data=podaci, follow_redirects=False
+        )
+        assert odgovor.status_code == 303, odgovor.text
+
+    brojevi = [
+        red["broj_popratnice"]
+        for red in db.fetch_all(
+            "SELECT broj_popratnice FROM otprema ORDER BY id"
+        )
+    ]
+    assert brojevi == ["1/16012026", "2/16012026", "1/17012026"]
+
+
+def test_popratnica_odbija_duplikat_u_istoj_sumariji(client: TestClient) -> None:
+    kupac_id = _novi_kupac("Duplikat popratnica", "471")
+    ugovor_id = _novi_ugovor(client, kupac_id, 100)
+    prva = _nova_dispozicija(client, kupac_id, "D-DUP-1", 10, ugovor_id)
+    druga = _nova_dispozicija(client, kupac_id, "D-DUP-2", 10, ugovor_id)
+
+    assert client.post(
+        "/radni/otpreme/novo",
+        data=_otprema_podaci("P-RUCNA", prva, 1),
+        follow_redirects=False,
+    ).status_code == 303
+    odgovor = client.post(
+        "/radni/otpreme/novo",
+        data=_otprema_podaci(" p-rucna ", druga, 1),
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 400
+    assert "postoji u ovoj" in odgovor.text
+    assert 'value=" p-rucna "' in odgovor.text
+
+
+def test_greska_na_novom_ugovoru_zadrzava_unos_i_otvara_formu(
+    client: TestClient,
+) -> None:
+    kupac_id = _novi_kupac("Retention ugovor", "472")
+    podaci = _ugovor_podaci(kupac_id)
+    podaci["godina"] = "1999"
+    podaci["napomena"] = "zadrzi ovaj unos"
+
+    odgovor = client.post(
+        "/radni/ugovori/novo", data=podaci, follow_redirects=False
+    )
+    assert odgovor.status_code == 400
+    assert 'value="1999"' in odgovor.text
+    assert 'value="zadrzi ovaj unos"' in odgovor.text
+    indeks = odgovor.text.index('id="obrazak-ugovori-novi"')
+    assert "hidden" not in odgovor.text[indeks - 80:indeks]
+
+
+def test_novi_kupac_i_izjava_stvaraju_ugovor_s_nultom_osnovicom(
+    client: TestClient,
+) -> None:
+    podaci = {
+        "naziv": "Novi Kupac Izjava",
+        "oib": "473",
+        "kupac_napomena": "Prijenos ugovora",
+        "godina": "2026",
+        "vrsta_id": str(_id("vrsta:BUKVA")),
+        "klasa_id": str(_id("klasa:I-III")),
+        "tip": "TR",
+        "iznos": "50",
+        "datum": "2026-01-20",
+        "napomena": "Pocetni prijenos",
+    }
+    odgovor = client.post(
+        "/radni/ugovori/novi-kupac-izjava",
+        data=podaci,
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 303, odgovor.text
+
+    kupac = db.fetch_one("SELECT id, napomena FROM kupac WHERE oib = ?", ("473",))
+    assert kupac is not None
+    ugovor = db.fetch_one(
+        "SELECT id, kolicina_ugovorena FROM ugovor WHERE kupac_id = ?",
+        (kupac["id"],),
+    )
+    assert ugovor is not None
+    assert ugovor["kolicina_ugovorena"] == 0
+    izjava = db.fetch_one(
+        "SELECT iznos, napomena FROM izjava WHERE ugovor_id = ?", (ugovor["id"],)
+    )
+    assert izjava == {"iznos": 50.0, "napomena": "Pocetni prijenos"}
+
+    _nova_dispozicija(
+        client, int(kupac["id"]), "D-NOVI-KUPAC", 10, int(ugovor["id"])
+    )
+    html = client.get(
+        "/radni", params={"sekcija": "ugovori", "uredi": ugovor["id"]}
+    ).text
+    assert "Novi Kupac Izjava" in html
+    assert "Pocetni prijenos" in html
+
+
+def test_novi_kupac_i_izjava_odbija_postojeci_oib(client: TestClient) -> None:
+    kupac_id = _novi_kupac("Postojeci OIB", "474")
+    podaci = {
+        "naziv": "Duplikat OIB",
+        "oib": "474",
+        "godina": "2026",
+        "vrsta_id": str(_id("vrsta:BUKVA")),
+        "klasa_id": str(_id("klasa:I-III")),
+        "tip": "TR",
+        "iznos": "10",
+        "datum": "2026-01-20",
+    }
+    odgovor = client.post(
+        "/radni/ugovori/novi-kupac-izjava",
+        data=podaci,
+        follow_redirects=False,
+    )
+    assert odgovor.status_code == 400
+    assert "OIB" in odgovor.text
+    assert 'value="Duplikat OIB"' in odgovor.text
+    assert db.fetch_one("SELECT COUNT(*) AS broj FROM kupac WHERE id = ?", (kupac_id,))[
+        "broj"
+    ] == 1

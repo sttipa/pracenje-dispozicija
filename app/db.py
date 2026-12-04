@@ -382,7 +382,7 @@ def _migriraj_dispozicija_povratak(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE dispozicija ADD COLUMN zatvorena_napomena TEXT")
 
 
-SCHEMA_VERZIJA = 2
+SCHEMA_VERZIJA = 3
 
 
 def _env_int(ime: str, zadano: int) -> int:
@@ -464,11 +464,90 @@ def _migracija_2(conn: sqlite3.Connection) -> None:
         conn.execute(sql)
 
 
+def _migracija_3(conn: sqlite3.Connection) -> None:
+    """Veže popratnice na šumariju i dopušta ugovor s nultom osnovicom."""
+    ddl = SCHEMA_PATH.read_text(encoding="utf-8")
+
+    strani_kljucevi = int(conn.execute("PRAGMA foreign_keys").fetchone()[0])
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with transaction(conn):
+            stupci = {
+                red["name"] for red in conn.execute("PRAGMA table_info(otprema)")
+            }
+            if "sumarija_id" not in stupci:
+                conn.execute(
+                    "ALTER TABLE otprema ADD COLUMN sumarija_id INTEGER "
+                    "REFERENCES sumarija(id)"
+                )
+            conn.execute(
+                """
+                UPDATE otprema
+                SET sumarija_id = (
+                    SELECT dispozicija.sumarija_id
+                    FROM dispozicija
+                    WHERE dispozicija.id = otprema.dispozicija_id
+                )
+                WHERE sumarija_id IS NULL
+                """
+            )
+            conn.execute("DROP INDEX IF EXISTS ux_otprema_broj_popratnice")
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_otprema_broj_popratnice "
+                "ON otprema(sumarija_id, upper(trim(broj_popratnice)))"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS ix_otprema_sumarija "
+                "ON otprema(sumarija_id, datum)"
+            )
+
+            red = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ugovor'"
+            ).fetchone()
+            if red is not None and "kolicina_ugovorena > 0" in (red["sql"] or ""):
+                match = re.search(
+                    r"CREATE TABLE IF NOT EXISTS ugovor \(.*?\n\);", ddl, re.S
+                )
+                if match is None:
+                    raise RuntimeError("Nije moguće pronaći DDL za tablicu ugovor.")
+                ddl_novi = match.group(0).replace(
+                    "CREATE TABLE IF NOT EXISTS ugovor", "CREATE TABLE ugovor_novi", 1
+                )
+                stupci_ugovora = {
+                    redak["name"] for redak in conn.execute("PRAGMA table_info(ugovor)")
+                }
+                redoslijed = (
+                    "id", "godina", "kupac_id", "vrsta_id", "klasa_id", "tip",
+                    "kolicina_ugovorena", "napomena", "seed_key",
+                )
+                kopirani = [stupac for stupac in redoslijed if stupac in stupci_ugovora]
+                popis = ", ".join(kopirani)
+                conn.execute("DROP INDEX IF EXISTS ux_ugovor_kljuc")
+                conn.execute("DROP INDEX IF EXISTS ix_ugovor_kupac")
+                conn.execute("DROP TABLE IF EXISTS ugovor_novi")
+                conn.execute(ddl_novi)
+                conn.execute(
+                    f"INSERT INTO ugovor_novi ({popis}) SELECT {popis} FROM ugovor"
+                )
+                conn.execute("DROP TABLE ugovor")
+                conn.execute("ALTER TABLE ugovor_novi RENAME TO ugovor")
+                conn.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_ugovor_kljuc "
+                    "ON ugovor(godina, kupac_id, vrsta_id, klasa_id, tip)"
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS ix_ugovor_kupac ON ugovor(kupac_id)"
+                )
+    finally:
+        conn.execute(f"PRAGMA foreign_keys = {strani_kljucevi}")
+
+
 # Kad god se mijenja shema, povećaj SCHEMA_VERZIJA i dodaj odgovarajuću
 # funkciju u MIGRACIJE. Postojeće baze se migriraju inkrementalno.
 MIGRACIJE = {
     1: _migracija_1,
     2: _migracija_2,
+    3: _migracija_3,
 }
 
 

@@ -389,6 +389,8 @@ def build_context(
     upozorenje: str | None = None,
     sekcija: str | None = None,
     izvoz: bool = False,
+    izjava_uneseno: dict[str, Any] | None = None,
+    novi_kupac_uneseno: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     korisnik = auth.trenutni_korisnik(request)
     uloga = korisnik["uloga"] if korisnik else "sumarija"
@@ -482,7 +484,7 @@ def build_context(
                 stupac: _sort_url(kljuc, stupac) for stupac in SORT_OPCIJE[kljuc] if stupac in sortovi
             }
 
-    sekcija_param = request.query_params.get("sekcija", "")
+    sekcija_param = sekcija or request.query_params.get("sekcija", "")
     try:
         uredi_id = int(request.query_params.get("uredi", ""))
     except ValueError:
@@ -514,6 +516,11 @@ def build_context(
         aktivna_sekcija = sekcija_param
     if uneseno and uneseno.get("kljuc") in dopusteni_tabovi:
         aktivna_sekcija = uneseno["kljuc"]
+    if (
+        (izjava_uneseno is not None or novi_kupac_uneseno is not None or _par("novi_kupac") == "1")
+        and "ugovori" in dopusteni_tabovi
+    ):
+        aktivna_sekcija = "ugovori"
 
     moze_pisati = {
         kljuc: (_smije_pisati(korisnik, kljuc)[0] if korisnik else False)
@@ -855,6 +862,8 @@ def build_context(
         fokusirani_ugovor_id = uredi_id
         if uneseno and uneseno.get("kljuc") == "ugovori" and uneseno.get("zapis_id") is not None:
             fokusirani_ugovor_id = uneseno["zapis_id"]
+        if izjava_uneseno is not None:
+            fokusirani_ugovor_id = int(izjava_uneseno["ugovor_id"])
         izjave: dict[int, dict[str, Any]] = {}
         if fokusirani_ugovor_id is not None:
             redovi_izjava = conn.execute(
@@ -868,6 +877,11 @@ def build_context(
                 "redovi": [dict(red) for red in redovi_izjava],
                 "ukupno": sum(float(red["iznos"]) for red in redovi_izjava),
             }
+            if izjava_uneseno is not None:
+                izjave[fokusirani_ugovor_id]["uneseno"] = izjava_uneseno.get(
+                    "vrijednosti", {}
+                )
+                izjave[fokusirani_ugovor_id]["greska"] = izjava_uneseno.get("greska")
 
         dokumenti: dict[int, list[dict[str, Any]]] = {}
         ugovor_ids = {red["id"] for red in podaci["ugovori"]}
@@ -902,11 +916,17 @@ def build_context(
                     override_uredi = uneseno.get("vrijednosti")
                 else:
                     override_novi = uneseno.get("vrijednosti")
+            if izjava_uneseno is not None and kljuc == "ugovori":
+                fokusirani_id = int(izjava_uneseno["ugovor_id"])
             postojeci_redovi = []
             if (
                 fokusirani_id is not None
                 and kljuc != "blokade"
-                and (sekcija_param == kljuc or uneseno is not None)
+                and (
+                    sekcija_param == kljuc
+                    or uneseno is not None
+                    or (izjava_uneseno is not None and kljuc == "ugovori")
+                )
             ):
                 red = conn.execute(
                     f"SELECT * FROM {KONFIG[kljuc]['tablica']} WHERE id = ?",
@@ -944,6 +964,25 @@ def build_context(
                 )
             ],
         }
+
+        novi_kupac_vrijednosti: dict[str, Any] = {}
+        novi_kupac_greska = None
+        novi_kupac_greska_polje = None
+        if novi_kupac_uneseno is not None:
+            novi_kupac_vrijednosti = dict(
+                novi_kupac_uneseno.get("vrijednosti") or {}
+            )
+            novi_kupac_greska = novi_kupac_uneseno.get("greska")
+            novi_kupac_greska_polje = novi_kupac_uneseno.get("greska_polje")
+        elif _par("novi_kupac") == "1":
+            novi_kupac_vrijednosti = {
+                "godina": str(date.today().year),
+                "tip": "TR",
+                "datum": date.today().isoformat(),
+            }
+        prikazi_novi_kupac = (
+            novi_kupac_uneseno is not None or _par("novi_kupac") == "1"
+        ) and "ugovori" in dopusteni_tabovi
 
     if uneseno:
         kljuc = uneseno["kljuc"]
@@ -990,7 +1029,19 @@ def build_context(
         )
         return "/radni/izvoz?" + urlencode(parametri)
 
-    izvoz_urls = {kljuc: _izvoz_url(kljuc) for kljuc in filteri}
+    izvozne_sekcije = {
+        "ugovori",
+        "dokumenti",
+        "dispozicije",
+        "otpreme",
+        "jn_popratnice",
+        "javno_nadmetanje",
+    }
+    izvoz_urls = {
+        kljuc: _izvoz_url(kljuc)
+        for kljuc in filteri
+        if kljuc in izvozne_sekcije
+    }
 
     return {
         "request": request,
@@ -1015,8 +1066,15 @@ def build_context(
         "pdf_url": pdf_url(request),
         "pdf_url_jn": pdf_url_jn(request),
         "pdf_url_ugovori": pdf_url_ugovori(request),
-        "izvoz_url": izvoz_urls.get(aktivna_sekcija, "/radni/izvoz"),
+        "izvoz_url": izvoz_urls.get(aktivna_sekcija, ""),
         "izvoz_urls": izvoz_urls,
+        "podaci_greske": uneseno,
+        "prikazi_novi_kupac": prikazi_novi_kupac,
+        "novi_kupac": {
+            "vrijednosti": novi_kupac_vrijednosti,
+            "greska": novi_kupac_greska,
+            "greska_polje": novi_kupac_greska_polje,
+        },
         "obrasci": obrasci,
         "izjave": izjave,
         "dokumenti": dokumenti,

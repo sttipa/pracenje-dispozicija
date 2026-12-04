@@ -19,11 +19,15 @@ def csv_celija(vrijednost: Any) -> str:
     return tekst
 
 
+def _javni_stupac(naziv: str) -> bool:
+    return naziv != "id" and not naziv.endswith("_id")
+
+
 def izvezi_csv(redovi: list[dict[str, Any]]) -> bytes:
     izlaz = StringIO()
     pisac = csv.writer(izlaz, delimiter=";", lineterminator="\r\n")
     if redovi:
-        stupci = list(redovi[0].keys())
+        stupci = [stupac for stupac in redovi[0].keys() if _javni_stupac(stupac)]
         pisac.writerow(stupci)
         for red in redovi:
             pisac.writerow([csv_celija(red.get(stupac)) for stupac in stupci])

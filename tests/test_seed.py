@@ -491,12 +491,15 @@ def test_iso_datum_otpreme_odbijen(env_db: Path) -> None:
         with db.transaction(conn):
             kupac_id = _novi_kupac(conn)
             dispozicija_id = _nova_dispozicija(conn, kupac_id)
+            sumarija_id = conn.execute(
+                "SELECT sumarija_id FROM dispozicija WHERE id = ?", (dispozicija_id,)
+            ).fetchone()["sumarija_id"]
             with pytest.raises(sqlite3.IntegrityError):
                 conn.execute(
                     "INSERT INTO otprema "
-                    "(broj_popratnice, dispozicija_id, datum, kolicina, ponistena) "
-                    "VALUES (?, ?, ?, ?, 0)",
-                    ("P-1", dispozicija_id, "proizvoljan tekst", 1.0),
+                    "(broj_popratnice, sumarija_id, dispozicija_id, datum, kolicina, ponistena) "
+                    "VALUES (?, ?, ?, ?, ?, 0)",
+                    ("P-1", sumarija_id, dispozicija_id, "proizvoljan tekst", 1.0),
                 )
 
 
@@ -506,18 +509,21 @@ def test_jedna_popratnica_je_jedinstvena(env_db: Path) -> None:
         with db.transaction(conn):
             kupac_id = _novi_kupac(conn)
             dispozicija_id = _nova_dispozicija(conn, kupac_id)
+            sumarija_id = conn.execute(
+                "SELECT sumarija_id FROM dispozicija WHERE id = ?", (dispozicija_id,)
+            ).fetchone()["sumarija_id"]
             conn.execute(
                 "INSERT INTO otprema "
-                "(broj_popratnice, dispozicija_id, datum, kolicina, ponistena) "
-                "VALUES (?, ?, ?, ?, 0)",
-                ("P-ISTI", dispozicija_id, "2026-01-16", 1.0),
+                "(broj_popratnice, sumarija_id, dispozicija_id, datum, kolicina, ponistena) "
+                "VALUES (?, ?, ?, ?, ?, 0)",
+                ("P-ISTI", sumarija_id, dispozicija_id, "2026-01-16", 1.0),
             )
             with pytest.raises(sqlite3.IntegrityError):
                 conn.execute(
                     "INSERT INTO otprema "
-                    "(broj_popratnice, dispozicija_id, datum, kolicina, ponistena) "
-                    "VALUES (?, ?, ?, ?, 0)",
-                    (" p-isti ", dispozicija_id, "2026-01-17", 2.0),
+                    "(broj_popratnice, sumarija_id, dispozicija_id, datum, kolicina, ponistena) "
+                    "VALUES (?, ?, ?, ?, ?, 0)",
+                    (" p-isti ", sumarija_id, dispozicija_id, "2026-01-17", 2.0),
                 )
 
 
@@ -1030,7 +1036,7 @@ def test_indeksi_za_filtre_postoje(env_db: Path) -> None:
     assert INDEKSI_VERZIJE_2 <= nazivi
 
 
-def test_migracija_na_verziju_2_dodaje_indekse(env_db: Path) -> None:
+def test_migracija_s_verzije_1_dodaje_indekse(env_db: Path) -> None:
     conn = sqlite3.connect(env_db)
     try:
         conn.executescript(db.SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -1049,7 +1055,7 @@ def test_migracija_na_verziju_2_dodaje_indekse(env_db: Path) -> None:
             red["name"]
             for red in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
         }
-    assert verzija == 2
+    assert verzija == db.SCHEMA_VERZIJA
     assert INDEKSI_VERZIJE_2 <= nazivi
 
 

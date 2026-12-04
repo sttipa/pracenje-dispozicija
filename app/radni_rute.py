@@ -44,9 +44,11 @@ from .zapisi import azuriraj_status_dispozicije as _azuriraj_status_dispozicije
 from .zapisi import opis_neuskladenosti_ugovora as _opis_neuskladenosti_ugovora
 from .zapisi import parse_form as _parse_form
 from .zapisi import poruka_integriteta as _poruka_integriteta
+from .zapisi import postoji_vrsta_klasa as _postoji_vrsta_klasa
 from .zapisi import provjeri_izjavu as _provjeri_izjavu
 from .zapisi import spremi_blokadu as _spremi_blokadu
 from .zapisi import validiraj as _validiraj
+from .validacija import broj as _broj
 from .validacija import datum as _datum
 from .validacija import iznos as _iznos
 from .validacija import tekst as _tekst
@@ -139,6 +141,32 @@ def _render(
     )
 
 
+def _auto_broj_popratnice(
+    conn: sqlite3.Connection, sumarija_id: int, datum: str, zapis_id: int | None = None
+) -> str:
+    suffix = datetime.strptime(datum, "%Y-%m-%d").strftime("%d%m%Y")
+    redovi = conn.execute(
+        "SELECT broj_popratnice FROM otprema "
+        "WHERE sumarija_id = ? AND upper(trim(broj_popratnice)) LIKE ?",
+        (sumarija_id, f"%/{suffix}"),
+    ).fetchall()
+    najveci = 0
+    for red in redovi:
+        broj = (red["broj_popratnice"] or "").strip()
+        redni = broj.split("/", 1)[0]
+        if redni.isdigit():
+            najveci = max(najveci, int(redni))
+    redni = najveci + 1
+    while conn.execute(
+        "SELECT 1 FROM otprema "
+        "WHERE sumarija_id = ? AND upper(trim(broj_popratnice)) = ? "
+        "AND (? IS NULL OR id != ?)",
+        (sumarija_id, f"{redni}/{suffix}", zapis_id, zapis_id),
+    ).fetchone():
+        redni += 1
+    return f"{redni}/{suffix}"
+
+
 def _preusmjeravanje(kljuc: str, poruka: str, upozorenje: str | None = None):
     parametri: dict[str, str] = {"poruka": poruka}
     if upozorenje:
@@ -162,6 +190,31 @@ def _preusmjeravanje_ugovora(
     return RedirectResponse(url=f"/radni?{upit}#rad-ugovori", status_code=303)
 
 
+def _izjava_greska(
+    request: Request,
+    ugovor_id: int,
+    vrijednosti: dict[str, Any],
+    poruka: str,
+    polje: str | None = None,
+):
+    return templates.TemplateResponse(
+        request=request,
+        name="radni.html",
+        context=build_context(
+            request,
+            greska=poruka,
+            izjava_uneseno={
+                "ugovor_id": ugovor_id,
+                "vrijednosti": vrijednosti,
+                "greska": poruka,
+                "greska_polje": polje,
+            },
+            sekcija="ugovori",
+        ),
+        status_code=400,
+    )
+
+
 @router.post("/radni/ugovori/{ugovor_id}/izjave/novo")
 async def nova_izjava(ugovor_id: int, request: Request):
     _provjeri_pokretanje(request)
@@ -173,9 +226,11 @@ async def nova_izjava(ugovor_id: int, request: Request):
         return _render(request, greska=poruka_prava, status_code=403)
 
     forma = await request.form()
+    vrijednosti_izjave = dict(forma)
     try:
         iznos = _iznos(forma, "iznos", "Iznos izjave (m³)")
         datum = _datum(forma, "datum", "Datum izjave", False) or date.today().isoformat()
+        vrijednosti_izjave["datum"] = datum
         napomena = _tekst(forma, "napomena", "Napomena", False)
         with db.connect() as conn:
             with db.transaction(conn):
@@ -196,14 +251,142 @@ async def nova_izjava(ugovor_id: int, request: Request):
                 )
                 _audit(conn, "izjava", int(cur.lastrowid), "kreiranje", f"Ugovor #{ugovor_id}")
     except ValueError as exc:
-        return _preusmjeravanje_ugovora(ugovor_id, greska=str(exc))
+        return _izjava_greska(request, ugovor_id, vrijednosti_izjave, str(exc))
     except sqlite3.IntegrityError as exc:
-        return _preusmjeravanje_ugovora(ugovor_id, greska=_poruka_integriteta(exc))
+        return _izjava_greska(
+            request, ugovor_id, vrijednosti_izjave, _poruka_integriteta(exc)
+        )
     except sqlite3.OperationalError as exc:
         if db.is_lock_error(exc):
             raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.") from exc
         raise HTTPException(500, "Greška baze podataka.") from exc
     return _preusmjeravanje_ugovora(ugovor_id, "Izjava je spremljena.")
+
+
+def _novi_kupac_greska(
+    request: Request, vrijednosti: dict[str, Any], poruka: str
+):
+    return templates.TemplateResponse(
+        request=request,
+        name="radni.html",
+        context=build_context(
+            request,
+            greska=poruka,
+            novi_kupac_uneseno={
+                "vrijednosti": vrijednosti,
+                "greska": poruka,
+            },
+            sekcija="ugovori",
+        ),
+        status_code=400,
+    )
+
+
+@router.post("/radni/ugovori/novi-kupac-izjava")
+async def novi_kupac_izjava(request: Request):
+    _provjeri_pokretanje(request)
+    korisnik, odgovor = _trazena_prijava(request)
+    if odgovor is not None:
+        return odgovor
+    smije, poruka_prava = _smije_pisati(korisnik, "ugovori")
+    if not smije:
+        return _render(request, greska=poruka_prava, status_code=403)
+
+    forma = await request.form()
+    vrijednosti = dict(forma)
+    try:
+        naziv = _tekst(forma, "naziv", "Naziv kupca")
+        oib = _tekst(forma, "oib", "OIB", False)
+        kupac_napomena = _tekst(forma, "kupac_napomena", "Napomena kupca", False)
+        godina = _broj(forma, "godina", "Godina", cijeli=True)
+        try:
+            vrsta_id = int(forma.get("vrsta_id", ""))
+            klasa_id = int(forma.get("klasa_id", ""))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Vrsta i klasa su obavezne.") from exc
+        tip = _tekst(forma, "tip", "Tip")
+        iznos = _iznos(forma, "iznos", "Iznos izjave (m³)")
+        if iznos <= 0:
+            raise ValueError("Iznos izjave mora biti pozitivan.")
+        datum = _datum(forma, "datum", "Datum izjave")
+        napomena = _tekst(forma, "napomena", "Napomena izjave", False)
+
+        with db.connect() as conn:
+            with db.transaction(conn):
+                if not _postoji_vrsta_klasa(conn, vrsta_id, klasa_id, tip):
+                    raise ValueError("Odabrana vrsta, klasa i tip nisu dostupni.")
+                if oib:
+                    postoji = conn.execute(
+                        "SELECT 1 FROM kupac WHERE upper(trim(oib)) = upper(trim(?))",
+                        (oib,),
+                    ).fetchone()
+                    if postoji is not None:
+                        raise ValueError(
+                            "Kupac s tim OIB-om već postoji; odaberi ga u registru kupaca."
+                        )
+                cur_kupac = conn.execute(
+                    "INSERT INTO kupac (naziv, oib, napomena, blokiran) "
+                    "VALUES (?, ?, ?, 0)",
+                    (naziv, oib, kupac_napomena),
+                )
+                kupac_id = int(cur_kupac.lastrowid)
+                cur_ugovor = conn.execute(
+                    "INSERT INTO ugovor ("
+                    "godina, kupac_id, vrsta_id, klasa_id, tip, "
+                    "kolicina_ugovorena, napomena"
+                    ") VALUES (?, ?, ?, ?, ?, 0, ?)",
+                    (godina, kupac_id, vrsta_id, klasa_id, tip, None),
+                )
+                ugovor_id = int(cur_ugovor.lastrowid)
+                cur_izjava = conn.execute(
+                    "INSERT INTO izjava ("
+                    "ugovor_id, iznos, datum, napomena, created_by, created_at"
+                    ") VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        ugovor_id,
+                        iznos,
+                        datum,
+                        napomena,
+                        korisnik["id"],
+                        date.today().isoformat(),
+                    ),
+                )
+                _audit(
+                    conn,
+                    "kupac",
+                    kupac_id,
+                    "kreiranje",
+                    "Novi kupac s prijenosom izjavom.",
+                    korisnik["id"],
+                )
+                _audit(
+                    conn,
+                    "ugovor",
+                    ugovor_id,
+                    "kreiranje",
+                    "Osnovica 0; prijenos je unesen izjavom.",
+                    korisnik["id"],
+                )
+                _audit(
+                    conn,
+                    "izjava",
+                    int(cur_izjava.lastrowid),
+                    "kreiranje",
+                    f"Ugovor #{ugovor_id}",
+                    korisnik["id"],
+                )
+    except ValueError as exc:
+        return _novi_kupac_greska(request, vrijednosti, str(exc))
+    except sqlite3.IntegrityError as exc:
+        return _novi_kupac_greska(request, vrijednosti, _poruka_integriteta(exc))
+    except sqlite3.OperationalError as exc:
+        if db.is_lock_error(exc):
+            raise HTTPException(503, "Baza je zauzeta. Pokušajte ponovno.") from exc
+        raise HTTPException(500, "Greška baze podataka.") from exc
+
+    return _preusmjeravanje_ugovora(
+        ugovor_id, "Kupac i izjava su spremljeni; ugovor ima osnovicu 0."
+    )
 
 
 @router.post("/radni/ugovori/{ugovor_id}/izjave/{izjava_id}/obrisi")
@@ -630,6 +813,40 @@ async def _mutacija(request: Request, kljuc: str, zapis_id: int | None, brisanje
                             and forma is not None
                             and _checkbox(forma, "potvrda_ugovora") == 1
                         )
+                        if kljuc in OTPREMNI_ZAPISI:
+                            dispozicija = conn.execute(
+                                "SELECT sumarija_id FROM dispozicija WHERE id = ?",
+                                (vrijednosti["dispozicija_id"],),
+                            ).fetchone()
+                            if dispozicija is None:
+                                raise ValueError("Odabrana dispozicija ne postoji.")
+                            vrijednosti["sumarija_id"] = dispozicija["sumarija_id"]
+                            if not vrijednosti.get("broj_popratnice"):
+                                vrijednosti["broj_popratnice"] = _auto_broj_popratnice(
+                                    conn,
+                                    dispozicija["sumarija_id"],
+                                    vrijednosti["datum"],
+                                    zapis_id,
+                                )
+                            else:
+                                duplikat = conn.execute(
+                                    "SELECT 1 FROM otprema "
+                                    "WHERE sumarija_id = ? "
+                                    "AND upper(trim(broj_popratnice)) = upper(trim(?)) "
+                                    "AND (? IS NULL OR id != ?)",
+                                    (
+                                        dispozicija["sumarija_id"],
+                                        vrijednosti["broj_popratnice"],
+                                        zapis_id,
+                                        zapis_id,
+                                    ),
+                                ).fetchone()
+                                if duplikat is not None:
+                                    raise GreskaForme(
+                                        "Broj popratnice već postoji u ovoj šumariji.",
+                                        "broj_popratnice",
+                                    )
+
                         upozorenje = _validiraj(
                             conn, kljuc, vrijednosti, zapis_id, korisnik, potvrda_ugovora
                         )
@@ -698,9 +915,19 @@ async def _mutacija(request: Request, kljuc: str, zapis_id: int | None, brisanje
     except GreskaForme as exc:
         if podaci_greske is not None:
             podaci_greske["greska_polje"] = exc.polje
-        return templates.TemplateResponse(request=request, name='radni.html', context=build_context(request, greska=str(exc), uneseno=podaci_greske, sekcija=kljuc), status_code=400)
+        return _render(
+            request,
+            greska=str(exc),
+            status_code=400,
+            podaci=podaci_greske,
+        )
     except ValueError as exc:
-        return templates.TemplateResponse(request=request, name='radni.html', context=build_context(request, greska=str(exc), uneseno=podaci_greske, sekcija=kljuc), status_code=400)
+        return _render(
+            request,
+            greska=str(exc),
+            status_code=400,
+            podaci=podaci_greske,
+        )
     except sqlite3.IntegrityError as exc:
         return _render(
             request, greska=_poruka_integriteta(exc), status_code=400, podaci=podaci_greske

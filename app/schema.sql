@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS ugovor (
     vrsta_id INTEGER NOT NULL,
     klasa_id INTEGER NOT NULL,
     tip TEXT NOT NULL CHECK (tip IN ('TR', 'PR')),
-    kolicina_ugovorena REAL NOT NULL CHECK (kolicina_ugovorena > 0 AND kolicina_ugovorena < 1e308),
+    kolicina_ugovorena REAL NOT NULL CHECK (kolicina_ugovorena >= 0 AND kolicina_ugovorena < 1e308),
     napomena TEXT,
     seed_key TEXT UNIQUE CHECK (seed_key IS NULL OR length(trim(seed_key)) > 0),
     FOREIGN KEY (vrsta_id, klasa_id, tip)
@@ -209,6 +209,7 @@ CREATE INDEX IF NOT EXISTS ix_dispozicija_ugovor ON dispozicija(ugovor_id);
 CREATE TABLE IF NOT EXISTS otprema (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     broj_popratnice TEXT NOT NULL CHECK (length(trim(broj_popratnice)) > 0),
+    sumarija_id INTEGER NOT NULL REFERENCES sumarija(id),
     dispozicija_id INTEGER NOT NULL REFERENCES dispozicija(id),
     datum TEXT NOT NULL CHECK (
         length(datum) = 10
@@ -225,7 +226,8 @@ CREATE TABLE IF NOT EXISTS otprema (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_otprema_broj_popratnice
-    ON otprema(upper(trim(broj_popratnice)));
+    ON otprema(sumarija_id, upper(trim(broj_popratnice)));
+CREATE INDEX IF NOT EXISTS ix_otprema_sumarija ON otprema(sumarija_id, datum);
 CREATE INDEX IF NOT EXISTS ix_otprema_dispozicija ON otprema(dispozicija_id);
 CREATE INDEX IF NOT EXISTS ix_otprema_datum ON otprema(datum);
 

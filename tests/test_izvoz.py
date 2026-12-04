@@ -120,3 +120,48 @@ def test_izvoz_obuhvaca_sve_stranice(client: TestClient) -> None:
     odgovor = client.get("/radni/izvoz?sekcija=ugovori")
     redovi = _redovi(odgovor)
     assert len(redovi) == 26
+
+def test_izvoz_ne_sadrzi_tehnicke_id_stupce(client: TestClient) -> None:
+    kupac_id = _novi_kupac("Kupac Bez ID", "3001")
+    _novi_ugovor(kupac_id)
+    odgovor = client.get("/radni/izvoz?sekcija=ugovori")
+    zaglavlje = _redovi(odgovor)[0]
+    assert "id" not in zaglavlje
+    assert not any(stupac.endswith("_id") for stupac in zaglavlje)
+
+
+def test_izvoz_primjenjuje_filter_i_sort(client: TestClient) -> None:
+    for naziv, oib in (("Filter A", "3002"), ("Filter B", "3003"), ("Ostali", "3004")):
+        _novi_ugovor(_novi_kupac(naziv, oib))
+    odgovor = client.get(
+        "/radni/izvoz",
+        params={
+            "sekcija": "ugovori",
+            "ug_pretraga": "Filter",
+            "ug_sort": "kupac",
+            "ug_smjer": "desc",
+        },
+    )
+    redovi = _redovi(odgovor)
+    zaglavlje = redovi[0]
+    assert len(redovi) == 3
+    assert redovi[1][zaglavlje.index("kupac")] == "Filter B"
+    assert redovi[2][zaglavlje.index("kupac")] == "Filter A"
+
+
+def test_izvoz_dokumenata_prikazuje_broj_datoteka(client: TestClient) -> None:
+    kupac_id = _novi_kupac("Kupac Dokumenti", "3005")
+    _novi_ugovor(kupac_id)
+    odgovor = client.get("/radni/izvoz?sekcija=dokumenti")
+    redovi = _redovi(odgovor)
+    zaglavlje = redovi[0]
+    assert "broj_dokumenata" in zaglavlje
+    assert redovi[1][zaglavlje.index("broj_dokumenata")] == "0"
+    assert "id" not in zaglavlje
+
+
+def test_csv_link_se_mijenja_po_tabu(client: TestClient) -> None:
+    html = client.get("/radni?sekcija=jn").text
+    assert '"ugovori": "/radni/izvoz?sekcija=ugovori' in html
+    assert '"jn":' not in html
+    assert 'id="izvoz-red"' in html

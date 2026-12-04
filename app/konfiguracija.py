@@ -224,7 +224,7 @@ def polje(
 
 def _polja_otpreme(izvornik: str = "dispozicija") -> list[dict[str, Any]]:
     return [
-        polje("broj_popratnice", "Broj popratnice"),
+        polje("broj_popratnice", "Broj popratnice (prazno = automatski)", obavezan=False),
         polje("dispozicija_id", "JN dispozicija" if izvornik == "jn_dispozicija" else "Dispozicija", "dispozicija", izvornik=izvornik),
         polje("datum", "Datum otpreme", "date", zadano=date.today().isoformat()),
         polje("kolicina", "Količina (m³)", "number"),
